@@ -1,0 +1,86 @@
+.mapWrapper {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-muted-surface);
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  z-index: 0;
+}
+
+.empty,
+.loading {
+  display: flex;
+  min-height: 240px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-muted-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.empty strong {
+  color: var(--color-text);
+}
+
+.markerContainer {
+  border: 0;
+  background: transparent;
+}
+
+.markerPin {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid var(--color-brand-white);
+  border-radius: 50% 50% 50% 4px;
+  background: var(--color-brand-primary);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+  transform: rotate(-45deg);
+}
+
+.markerPin svg {
+  width: 19px;
+  height: 19px;
+  transform: rotate(45deg);
+}
+
+.popup {
+  display: flex;
+  min-width: 180px;
+  max-width: 260px;
+  flex-direction: column;
+  gap: 6px;
+  color: #172b4d;
+  font-family: var(--font-manrope), Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.popup strong {
+  color: var(--color-brand-primary);
+  font-size: 14px;
+}
+
+.popupAddress {
+  white-space: pre-line;
+}
+
+.popupMeta {
+  color: #526078;
+  font-size: 12px;
+}

@@ -1,8 +1,10 @@
 import type { RefObject } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
+import { notificationsApi } from "@/services/api/notifications/notifications.api";
 import {
   ChartBar,
   Clipboard,
@@ -18,6 +20,7 @@ import {
   WifiHigh,
   X,
   List,
+  Bell,
 } from "@phosphor-icons/react";
 import styles from "./Sidebar.module.css";
 
@@ -38,6 +41,15 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const { hasPermission } = useAuth();
+  const canAccessNotifications =
+    hasPermission(PERMISSIONS.IMPLEMENTATIONS) ||
+    hasPermission(PERMISSIONS.ACTIVITIES);
+  const notificationsCountQuery = useQuery({
+    queryKey: ["notifications", "unread-count"],
+    queryFn: () => notificationsApi.unreadCount(),
+    enabled: canAccessNotifications,
+  });
+  const unreadNotifications = notificationsCountQuery.data?.data.count ?? 0;
 
   const navigationGroups = [
     {
@@ -64,6 +76,12 @@ export default function Sidebar({
           label: "Implantações",
           href: "/implementations",
           Icon: Clipboard,
+          permission: PERMISSIONS.IMPLEMENTATIONS,
+        },
+        {
+          label: "Notificações",
+          href: "/notifications",
+          Icon: Bell,
           permission: PERMISSIONS.IMPLEMENTATIONS,
         },
         {
@@ -171,7 +189,12 @@ export default function Sidebar({
           {navigationGroups.map((group, index) => (
             <div className={styles.navGroup} key={index}>
               {group.items
-                .filter(({ permission }) => hasPermission(permission))
+                .filter(
+                  ({ permission, href }) =>
+                    hasPermission(permission) ||
+                    (href === "/notifications" &&
+                      hasPermission(PERMISSIONS.ACTIVITIES)),
+                )
                 .map(({ label, href, Icon }) => {
                   const active =
                     pathname === href || pathname.startsWith(`${href}/`);
@@ -191,6 +214,16 @@ export default function Sidebar({
                       <Icon size={20} weight="regular" aria-hidden="true" />
 
                       <span className={styles.navText}>{label}</span>
+                      {href === "/notifications" && unreadNotifications > 0 ? (
+                        <span
+                          className={styles.notificationBadge}
+                          aria-label={`${unreadNotifications} não lidas`}
+                        >
+                          {unreadNotifications > 99
+                            ? "99+"
+                            : unreadNotifications}
+                        </span>
+                      ) : null}
                     </Link>
                   );
                 })}

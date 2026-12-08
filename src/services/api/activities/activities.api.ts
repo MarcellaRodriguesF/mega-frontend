@@ -22,6 +22,15 @@ function toQuery(params: Record<string, string | number | undefined>) {
 }
 
 export const activitiesApi = {
+  updatePlanning(id: string, data: { plannedStartAt?: string | null; plannedEndAt?: string | null; plannedDurationDays?: number | null; planningNotes?: string | null; reason?: string | null }): Promise<ActivityResponse> {
+    return apiClient.patch<ActivityResponse>(`/activities/${id}/planning`, data);
+  },
+  addDependency(id: string, predecessorActivityId: string): Promise<ActivityResponse> {
+    return apiClient.post<ActivityResponse>(`/activities/${id}/dependencies`, { predecessorActivityId });
+  },
+  removeDependency(id: string, dependencyId: string): Promise<ActivityResponse> {
+    return apiClient.delete<ActivityResponse>(`/activities/${id}/dependencies/${dependencyId}`);
+  },
   create(data: CreateActivityRequest): Promise<ActivityResponse> {
     return apiClient.post<ActivityResponse>("/activities", data);
   },

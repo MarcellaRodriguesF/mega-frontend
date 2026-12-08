@@ -16,6 +16,8 @@ export const createImplementationSchema = z.object({
   templateId: optionalSelection,
   companyId: optionalSelection,
   unitId: optionalSelection,
+  originalExpectedCompletionAt: z.string(),
+  commercialNotes: z.string().trim().max(5000),
 });
 
 export type CreateImplementationFormValues = z.infer<

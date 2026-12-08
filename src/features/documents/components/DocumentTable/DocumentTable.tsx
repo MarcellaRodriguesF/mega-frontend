@@ -25,6 +25,7 @@ interface DocumentTableProps {
   onDownload: (document: DocumentTableItem) => void;
   onEdit: (document: DocumentTableItem) => void;
   onDelete: (document: DocumentTableItem) => void;
+  canManage?: boolean;
 }
 
 const NO_TYPE = "__no_type__";
@@ -57,6 +58,7 @@ export default function DocumentTable({
   onDownload,
   onEdit,
   onDelete,
+  canManage = true,
 }: DocumentTableProps) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -185,18 +187,18 @@ export default function DocumentTable({
               label={`Baixar ${document.name}`}
               onClick={() => onDownload(document)}
             />
-            <IconButton
+            {canManage ? <IconButton
               action="edit"
               size="sm"
               label={`Editar ${document.name}`}
               onClick={() => onEdit(document)}
-            />
-            <IconButton
+            /> : null}
+            {canManage ? <IconButton
               action="delete"
               size="sm"
               label={`Excluir ${document.name}`}
               onClick={() => onDelete(document)}
-            />
+            /> : null}
           </div>
         )}
       />

@@ -91,14 +91,7 @@ export default function ImplementationsPage() {
       <PageHeader
         title="Implantações"
         description="Processos de implantação. Template, cliente e unidade são opcionais."
-        action={
-          hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE) ? (
-            <Button
-              text="Nova implantação"
-              onClick={() => router.push("/implementations/new")}
-            />
-          ) : undefined
-        }
+        action={<div style={{ display: "flex", gap: ".5rem" }}><Button variant="outline" text="Painel" onClick={() => router.push("/implementations/dashboard")} />{hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE) ? <Button text="Nova implantação" onClick={() => router.push("/implementations/new")} /> : null}</div>}
       />
 
       <ImplementationFilters

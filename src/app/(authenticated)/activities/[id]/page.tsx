@@ -49,14 +49,15 @@ export default function ActivityDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const toast = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
   const canAccess = hasPermission(PERMISSIONS.ACTIVITIES);
   const canAssign = hasPermission(PERMISSIONS.ACTIVITIES_ASSIGN);
-  const canExecute = hasPermission(PERMISSIONS.ACTIVITIES_EXECUTE) || hasPermission(PERMISSIONS.ACTIVITIES_MANAGE);
-  const canComplete = hasPermission(PERMISSIONS.ACTIVITIES_COMPLETE) || hasPermission(PERMISSIONS.ACTIVITIES_MANAGE);
+  const canManageActivities = hasPermission(PERMISSIONS.ACTIVITIES_MANAGE);
+  const canExecute = hasPermission(PERMISSIONS.ACTIVITIES_EXECUTE);
+  const canComplete = hasPermission(PERMISSIONS.ACTIVITIES_COMPLETE);
   const canLink = hasPermission(PERMISSIONS.ACTIVITIES_LINK);
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState<AssignmentRole>("EXECUTOR");
@@ -94,9 +95,18 @@ export default function ActivityDetailsPage({
     await queryClient.invalidateQueries({ queryKey: ["activity", id] });
     await queryClient.invalidateQueries({ queryKey: ["activities"] });
     await queryClient.invalidateQueries({ queryKey: ["implementation"] });
+    if (linkedImplementationId) {
+      await queryClient.invalidateQueries({
+        queryKey: ["implementation-events", linkedImplementationId],
+      });
+    }
   }
 
-  async function run(action: () => Promise<unknown>, success: string, fallback: string) {
+  async function run(
+    action: () => Promise<unknown>,
+    success: string,
+    fallback: string,
+  ) {
     try {
       setBusy(true);
       await action();
@@ -135,13 +145,27 @@ export default function ActivityDetailsPage({
         <PageState
           type="error"
           title="Não foi possível carregar a atividade"
-          action={{ label: "Voltar", onClick: () => router.push("/activities") }}
+          action={{
+            label: "Voltar",
+            onClick: () => router.push("/activities"),
+          }}
         />
       </PageContainer>
     );
   }
 
   const activity = activityQuery.data.data;
+  const isExecutor = activity.assignments.some(
+    (assignment) =>
+      assignment.userId === user?.id && assignment.role === "EXECUTOR",
+  );
+  const isSupervisor = activity.assignments.some(
+    (assignment) =>
+      assignment.userId === user?.id && assignment.role === "SUPERVISOR",
+  );
+  const canExecuteActivity = canManageActivities || (canExecute && isExecutor);
+  const canCompleteActivity =
+    canManageActivities || (canComplete && isSupervisor);
 
   return (
     <PageContainer>
@@ -154,18 +178,24 @@ export default function ActivityDetailsPage({
               label={ImplementationWorkStatusLabel(activity.status)}
               color={ImplementationWorkStatusColor(activity.status)}
             />
-            {canExecute && activity.status === "NOT_STARTED" ? (
+            {canExecuteActivity && activity.status === "NOT_STARTED" ? (
               <Button
                 text="Iniciar"
                 disabled={busy}
                 onClick={() =>
-                  run(() => activitiesApi.start(id), "Execução iniciada.", "Não foi possível iniciar.")
+                  run(
+                    () => activitiesApi.start(id),
+                    "Execução iniciada.",
+                    "Não foi possível iniciar.",
+                  )
                 }
               />
             ) : null}
-            {canComplete && activity.status !== "COMPLETED" ? (
+            {canCompleteActivity && activity.status !== "COMPLETED" ? (
               <Button
-                variant={activity.status === "IN_PROGRESS" ? "primary" : "secondary"}
+                variant={
+                  activity.status === "IN_PROGRESS" ? "primary" : "secondary"
+                }
                 text="Concluir"
                 disabled={busy}
                 onClick={() =>
@@ -177,44 +207,79 @@ export default function ActivityDetailsPage({
                 }
               />
             ) : null}
-            <Button variant="outline" text="Voltar" onClick={() => router.push("/activities")} />
+            <Button
+              variant="outline"
+              text="Voltar"
+              onClick={() => router.push("/activities")}
+            />
           </div>
         }
       />
 
       <Card title="Contexto da atividade" display="default">
         <InfoCardGrid className={styles.contextGrid}>
-          <InfoField label="Implantação" value={activity.implementation ? <Link href={`/implementations/${activity.implementation.id}`}>{activity.implementation.name}</Link> : "Independente"} />
-          <InfoField label="Cliente" value={activity.companyTradeName || "Não informado"} />
-          <InfoField label="Unidade" value={activity.unitName || "Não informada"} />
-          <InfoField label="Etapa" value={activity.stage?.name || "Sem etapa"} />
+          <InfoField
+            label="Implantação"
+            value={
+              activity.implementation ? (
+                <Link href={`/implementations/${activity.implementation.id}`}>
+                  {activity.implementation.name}
+                </Link>
+              ) : (
+                "Independente"
+              )
+            }
+          />
+          <InfoField
+            label="Cliente"
+            value={activity.companyTradeName || "Não informado"}
+          />
+          <InfoField
+            label="Unidade"
+            value={activity.unitName || "Não informada"}
+          />
+          <InfoField
+            label="Etapa"
+            value={activity.stage?.name || "Sem etapa"}
+          />
         </InfoCardGrid>
       </Card>
 
-      <Card title="Responsáveis e executores" display="default" description="Usuários atribuídos e seus papéis nesta atividade.">
+      <Card
+        title="Responsáveis e executores"
+        display="default"
+        description="Usuários atribuídos e seus papéis nesta atividade."
+      >
         {activity.assignments.length === 0 ? (
-          <p className={styles.emptyAssignments}>Ainda não há usuários atribuídos a esta atividade.</p>
+          <p className={styles.emptyAssignments}>
+            Ainda não há usuários atribuídos a esta atividade.
+          </p>
         ) : (
-          <div className={styles.assignmentList}>{activity.assignments.map((assignment) => (
-            <div className={styles.assignment} key={assignment.id}>
-              <strong>{assignment.userName}</strong>
-              <StatusBadge label={roleLabel[assignment.role]} color={assignment.role === "SUPERVISOR" ? "purple" : "blue"} />
-              {canAssign ? (
-                <Button
-                  variant="outline"
-                  text="Remover atribuição"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      () => activitiesApi.removeAssignment(id, assignment.id),
-                      "Atribuição removida.",
-                      "Não foi possível remover a atribuição.",
-                    )
-                  }
+          <div className={styles.assignmentList}>
+            {activity.assignments.map((assignment) => (
+              <div className={styles.assignment} key={assignment.id}>
+                <strong>{assignment.userName}</strong>
+                <StatusBadge
+                  label={roleLabel[assignment.role]}
+                  color={assignment.role === "SUPERVISOR" ? "purple" : "blue"}
                 />
-              ) : null}
-            </div>
-          ))}</div>
+                {canAssign ? (
+                  <Button
+                    variant="outline"
+                    text="Remover atribuição"
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        () => activitiesApi.removeAssignment(id, assignment.id),
+                        "Atribuição removida.",
+                        "Não foi possível remover a atribuição.",
+                      )
+                    }
+                  />
+                ) : null}
+              </div>
+            ))}
+          </div>
         )}
         {canAssign ? (
           <div className={styles.assignForm}>
@@ -234,7 +299,9 @@ export default function ActivityDetailsPage({
                 { value: "EXECUTOR", label: "Executor" },
                 { value: "SUPERVISOR", label: "Supervisor" },
               ]}
-              onChange={(event) => setRole(event.target.value as AssignmentRole)}
+              onChange={(event) =>
+                setRole(event.target.value as AssignmentRole)
+              }
             />
             <Button
               text="Atribuir"
@@ -251,24 +318,72 @@ export default function ActivityDetailsPage({
         ) : null}
       </Card>
 
-      <Card title="Requisitos e formulários" display="default" description="Critérios configurados para a conclusão da atividade.">
-        {activity.requirements.length === 0 && activity.formSnapshots.length === 0 ? <p className={styles.emptyAssignments}>Esta atividade não possui requisitos ou formulários vinculados.</p> : null}
+      <Card
+        title="Requisitos e formulários"
+        display="default"
+        description="Critérios configurados para a conclusão da atividade."
+      >
+        {activity.requirements.length === 0 &&
+        activity.formSnapshots.length === 0 ? (
+          <p className={styles.emptyAssignments}>
+            Esta atividade não possui requisitos ou formulários vinculados.
+          </p>
+        ) : null}
         <div className={styles.requirementList}>
           {activity.requirements.map((requirement) => (
             <article className={styles.requirement} key={requirement.id}>
               <div className={styles.requirementHeading}>
-                <strong>{ActivityRequirementTypeLabel(requirement.type)}</strong>
-                <StatusBadge label={requirement.isRequired ? "Obrigatório" : "Opcional"} color={requirement.isRequired ? "blue" : "gray"} />
+                <strong>
+                  {ActivityRequirementTypeLabel(requirement.type)}
+                </strong>
+                <StatusBadge
+                  label={requirement.isRequired ? "Obrigatório" : "Opcional"}
+                  color={requirement.isRequired ? "blue" : "gray"}
+                />
               </div>
-              {requirement.evidenceTypes.length > 0 ? <p>Tipos aceitos: {requirement.evidenceTypes.map((item) => EvidenceTypeLabel(item.type)).join(", ")}</p> : null}
-              {requirement.formSnapshot ? <p>Formulário: {requirement.formSnapshot.sourceFormTemplateId ? <Link href={`/form-templates/${requirement.formSnapshot.sourceFormTemplateId}`}>{requirement.formSnapshot.name}</Link> : requirement.formSnapshot.name}</p> : null}
+              {requirement.evidenceTypes.length > 0 ? (
+                <p>
+                  Tipos aceitos:{" "}
+                  {requirement.evidenceTypes
+                    .map((item) => EvidenceTypeLabel(item.type))
+                    .join(", ")}
+                </p>
+              ) : null}
+              {requirement.formSnapshot ? (
+                <p>
+                  Formulário:{" "}
+                  {requirement.formSnapshot.sourceFormTemplateId ? (
+                    <Link
+                      href={`/form-templates/${requirement.formSnapshot.sourceFormTemplateId}`}
+                    >
+                      {requirement.formSnapshot.name}
+                    </Link>
+                  ) : (
+                    requirement.formSnapshot.name
+                  )}
+                </p>
+              ) : null}
             </article>
           ))}
           {activity.formSnapshots.map((form) => (
             <article className={styles.requirement} key={form.id}>
-              <div className={styles.requirementHeading}><strong>{form.name}</strong><StatusBadge label="Formulário" color="purple" /></div>
-              <p>{form.fields.length} {form.fields.length === 1 ? "campo configurado" : "campos configurados"}. O preenchimento deste formulário ainda não está disponível nesta tela.</p>
-              {form.sourceFormTemplateId ? <Link href={`/form-templates/${form.sourceFormTemplateId}`}>Acessar formulário reutilizável</Link> : null}
+              <div className={styles.requirementHeading}>
+                <strong>{form.name}</strong>
+                <StatusBadge label="Formulário" color="purple" />
+              </div>
+              <p>
+                {form.fields.length}{" "}
+                {form.fields.length === 1
+                  ? "campo configurado"
+                  : "campos configurados"}
+                . O preenchimento deste formulário ainda não está disponível
+                nesta tela.
+              </p>
+              {form.sourceFormTemplateId ? (
+                <Link href={`/form-templates/${form.sourceFormTemplateId}`}>
+                  Acessar formulário reutilizável
+                </Link>
+              ) : null}
             </article>
           ))}
         </div>
@@ -276,89 +391,132 @@ export default function ActivityDetailsPage({
 
       {canLink ? (
         <details className={styles.secondaryActions}>
-          <summary>{activity.independent ? "Vincular a uma implantação" : "Movimentar ou desvincular atividade"}</summary>
-          <Card title={activity.independent ? "Vínculo da atividade" : "Destino da atividade"} display="default" description="A atividade mantém seus dados e identificador durante a movimentação.">
-          {activity.independent && hasPermission(PERMISSIONS.IMPLEMENTATIONS) ? (
-            <div className={styles.moveForm}>
-              <Select
-                label="Implantação"
-                value={implementationId}
-                options={(implementationsQuery.data?.data.items ?? []).map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                }))}
-                onChange={(event) => setImplementationId(event.target.value)}
-              />
-              {activity.status === "COMPLETED" ? <CheckBoxInput label="Confirmo a movimentação desta atividade concluída" checked={acknowledgeCompleted} onChange={(event) => setAcknowledgeCompleted(event.target.checked)} /> : null}
-              <Button
-                text="Vincular"
-                disabled={busy || !implementationId || (activity.status === "COMPLETED" && !acknowledgeCompleted)}
-                onClick={() =>
-                  run(
-                    () =>
-                      activitiesApi.place(id, {
-                        implementationId,
-                        stageId: null,
-                        acknowledgeCompleted,
-                        reason: "Vinculada pela atividade",
+          <summary>
+            {activity.independent
+              ? "Vincular a uma implantação"
+              : "Movimentar ou desvincular atividade"}
+          </summary>
+          <Card
+            title={
+              activity.independent
+                ? "Vínculo da atividade"
+                : "Destino da atividade"
+            }
+            display="default"
+            description="A atividade mantém seus dados e identificador durante a movimentação."
+          >
+            {activity.independent &&
+            hasPermission(PERMISSIONS.IMPLEMENTATIONS) ? (
+              <div className={styles.moveForm}>
+                <Select
+                  label="Implantação"
+                  value={implementationId}
+                  options={(implementationsQuery.data?.data.items ?? []).map(
+                    (item) => ({
+                      value: item.id,
+                      label: item.name,
+                    }),
+                  )}
+                  onChange={(event) => setImplementationId(event.target.value)}
+                />
+                {activity.status === "COMPLETED" ? (
+                  <CheckBoxInput
+                    label="Confirmo a movimentação desta atividade concluída"
+                    checked={acknowledgeCompleted}
+                    onChange={(event) =>
+                      setAcknowledgeCompleted(event.target.checked)
+                    }
+                  />
+                ) : null}
+                <Button
+                  text="Vincular"
+                  disabled={
+                    busy ||
+                    !implementationId ||
+                    (activity.status === "COMPLETED" && !acknowledgeCompleted)
+                  }
+                  onClick={() =>
+                    run(
+                      () =>
+                        activitiesApi.place(id, {
+                          implementationId,
+                          stageId: null,
+                          acknowledgeCompleted,
+                          reason: "Vinculada pela atividade",
+                        }),
+                      "Atividade vinculada.",
+                      "Não foi possível vincular.",
+                    )
+                  }
+                />
+              </div>
+            ) : null}
+            {!activity.independent && activity.implementation ? (
+              <div className={styles.moveForm}>
+                <Select
+                  label="Mover nesta implantação"
+                  value={stageId}
+                  options={[
+                    { value: "none", label: "Atividade direta, sem etapa" },
+                    ...(linkedImplementationQuery.data?.data.stages ?? []).map(
+                      (stage) => ({
+                        value: stage.id,
+                        label: stage.name,
                       }),
-                    "Atividade vinculada.",
-                    "Não foi possível vincular.",
-                  )
+                    ),
+                  ]}
+                  onChange={(event) => setStageId(event.target.value)}
+                />
+                <Button
+                  text="Mover"
+                  disabled={
+                    busy ||
+                    (activity.status === "COMPLETED" && !acknowledgeCompleted)
+                  }
+                  onClick={() =>
+                    run(
+                      () =>
+                        activitiesApi.place(id, {
+                          implementationId: activity.implementation!.id,
+                          stageId: stageId === "none" ? null : stageId,
+                          acknowledgeCompleted,
+                          reason: "Movida dentro da implantação",
+                        }),
+                      "Atividade movida.",
+                      "Não foi possível mover a atividade.",
+                    )
+                  }
+                />
+                <Button
+                  variant="outline"
+                  text="Desvincular"
+                  disabled={
+                    busy ||
+                    (activity.status === "COMPLETED" && !acknowledgeCompleted)
+                  }
+                  onClick={() =>
+                    run(
+                      () =>
+                        activitiesApi.detach(id, {
+                          acknowledgeCompleted,
+                          reason: "Desvinculada pela atividade",
+                        }),
+                      "Atividade desvinculada.",
+                      "Não foi possível desvincular.",
+                    )
+                  }
+                />
+              </div>
+            ) : null}
+            {activity.status === "COMPLETED" && !activity.independent ? (
+              <CheckBoxInput
+                label="Confirmo a movimentação desta atividade concluída"
+                checked={acknowledgeCompleted}
+                onChange={(event) =>
+                  setAcknowledgeCompleted(event.target.checked)
                 }
               />
-            </div>
-          ) : null}
-          {!activity.independent && activity.implementation ? (
-            <div className={styles.moveForm}>
-              <Select
-                label="Mover nesta implantação"
-                value={stageId}
-                options={[
-                  { value: "none", label: "Atividade direta, sem etapa" },
-                  ...(linkedImplementationQuery.data?.data.stages ?? []).map((stage) => ({
-                    value: stage.id,
-                    label: stage.name,
-                  })),
-                ]}
-                onChange={(event) => setStageId(event.target.value)}
-              />
-              <Button
-                text="Mover"
-                disabled={busy || (activity.status === "COMPLETED" && !acknowledgeCompleted)}
-                onClick={() =>
-                  run(
-                    () =>
-                      activitiesApi.place(id, {
-                        implementationId: activity.implementation!.id,
-                        stageId: stageId === "none" ? null : stageId,
-                        acknowledgeCompleted,
-                        reason: "Movida dentro da implantação",
-                      }),
-                    "Atividade movida.",
-                    "Não foi possível mover a atividade.",
-                  )
-                }
-              />
-              <Button
-                variant="outline"
-                text="Desvincular"
-                disabled={busy || (activity.status === "COMPLETED" && !acknowledgeCompleted)}
-                onClick={() =>
-                  run(
-                    () =>
-                      activitiesApi.detach(id, {
-                        acknowledgeCompleted,
-                        reason: "Desvinculada pela atividade",
-                      }),
-                    "Atividade desvinculada.",
-                    "Não foi possível desvincular.",
-                  )
-                }
-              />
-            </div>
-          ) : null}
-          {activity.status === "COMPLETED" && !activity.independent ? <CheckBoxInput label="Confirmo a movimentação desta atividade concluída" checked={acknowledgeCompleted} onChange={(event) => setAcknowledgeCompleted(event.target.checked)} /> : null}
+            ) : null}
           </Card>
         </details>
       ) : null}
@@ -368,9 +526,12 @@ export default function ActivityDetailsPage({
           {activity.placements.map((placement) => (
             <p key={placement.id}>
               {placement.fromImplementationName || "Independente"}
-              {placement.fromStageName ? ` / ${placement.fromStageName}` : ""} →{" "}
-              {placement.toImplementationName || "Independente"}
-              {placement.toStageName ? ` / ${placement.toStageName}` : ""} · {placement.userName}
+              {placement.fromStageName
+                ? ` / ${placement.fromStageName}`
+                : ""} → {placement.toImplementationName || "Independente"}
+              {placement.toStageName
+                ? ` / ${placement.toStageName}`
+                : ""} · {placement.userName}
               {placement.explicitConfirmation ? " · confirmação explícita" : ""}
               {placement.reason ? ` · ${placement.reason}` : ""}
             </p>

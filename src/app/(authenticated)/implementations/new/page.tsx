@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 
 import Button from "@/components/ui/Button/Button";
 import Input from "@/components/ui/Input/Input";
+import Textarea from "@/components/ui/Textarea/Textarea";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
@@ -31,6 +32,7 @@ export default function NewImplementationPage() {
   const { hasPermission } = useAuth();
   const toast = useToast();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isSaving, setIsSaving] = useState(false);
   const canAccess = hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE);
 
@@ -60,6 +62,8 @@ export default function NewImplementationPage() {
       templateId: "",
       companyId: "",
       unitId: "",
+      originalExpectedCompletionAt: "",
+      commercialNotes: "",
     },
   });
 
@@ -103,6 +107,14 @@ export default function NewImplementationPage() {
         templateId: emptyToNull(data.templateId),
         companyId: emptyToNull(data.companyId),
         unitId: emptyToNull(data.unitId),
+        originalExpectedCompletionAt: emptyToNull(
+          data.originalExpectedCompletionAt,
+        ),
+        commercialNotes: emptyToNull(data.commercialNotes),
+      });
+      await queryClient.invalidateQueries({ queryKey: ["implementations"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["implementation-dashboard"],
       });
       toast.success("A implantação foi criada.");
       router.push(`/implementations/${response.data.id}`);
@@ -192,6 +204,18 @@ export default function NewImplementationPage() {
           error={errors.unitId?.message}
           {...register("unitId")}
         />
+        <Input
+          label="Previsão original de conclusão"
+          type="date"
+          disabled={isSaving}
+          {...register("originalExpectedCompletionAt")}
+        />
+        <Textarea
+          label="Observações comerciais"
+          disabled={isSaving}
+          maxLength={5000}
+          {...register("commercialNotes")}
+        />
 
         <div className={styles.actions}>
           <Button
@@ -213,7 +237,9 @@ export default function NewImplementationPage() {
           <ul className={styles.hint}>
             {preview.stages.map((stage) => (
               <li key={stage.id}>
-                {stage.name}: {stage.activities.map((activity) => activity.name).join(", ") || "sem atividades"}
+                {stage.name}:{" "}
+                {stage.activities.map((activity) => activity.name).join(", ") ||
+                  "sem atividades"}
               </li>
             ))}
           </ul>

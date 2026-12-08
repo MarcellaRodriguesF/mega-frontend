@@ -61,6 +61,9 @@ export interface CatalogCompany {
   tradeName: string;
 }
 
+export interface ImplementationResponsibleCandidate { id: string; name: string; }
+export type ImplementationResponsibleCandidatesResponse = ApiSuccess<ImplementationResponsibleCandidate[]>;
+
 export interface CatalogTemplate {
   id: string;
   name: string;
@@ -175,6 +178,12 @@ export interface ImplementationActivity {
   status: ImplementationWorkStatus;
   startedAt: string | null;
   completedAt: string | null;
+  plannedStartAt: string | null;
+  plannedEndAt: string | null;
+  plannedDurationDays: number | null;
+  planningNotes: string | null;
+  predecessors: { dependencyId: string; id: string; name: string; status: string }[];
+  successors: { dependencyId: string; id: string; name: string; status: string }[];
   companyId: string | null;
   unitId: string | null;
   unitName: string | null;
@@ -193,6 +202,8 @@ export interface ImplementationStage {
   status: ImplementationWorkStatus;
   startedAt: string | null;
   completedAt: string | null;
+  plannedStartAt: string | null;
+  plannedEndAt: string | null;
   activities: ImplementationActivity[];
 }
 
@@ -209,6 +220,13 @@ export interface ImplementationDetail {
   id: string;
   name: string;
   description: string | null;
+  originalExpectedCompletionAt: string | null;
+  currentExpectedCompletionAt: string | null;
+  commercialNotes: string | null;
+  responsible: { id: string; name: string } | null;
+  responsibleAssignedAt: string | null;
+  receivedAt: string | null;
+  receivedBy: { id: string; name: string | null } | null;
   status: ImplementationStatus;
   startedAt: string;
   completedAt: string | null;
@@ -226,12 +244,36 @@ export interface ImplementationDetail {
   connectivityEditable: false;
 }
 
+export type ImplementationDocumentCategory = "PROPOSAL" | "CONTRACT" | "REFERENCE_SCHEDULE" | "OTHER";
+
+export interface ImplementationDocument {
+  id: string;
+  implementationId: string;
+  category: ImplementationDocumentCategory;
+  name: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedById: string;
+  uploaderName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ImplementationDocumentsResponse = ApiSuccess<ImplementationDocument[]>;
+export type ImplementationDocumentResponse = ApiSuccess<ImplementationDocument>;
+export interface ImplementationEvent { id: string; actorName: string; eventType: string; description: string; entityType: string | null; entityId: string | null; previousValues: unknown; newValues: unknown; reason: string | null; createdAt: string; }
+export interface ImplementationEventsPage { items: ImplementationEvent[]; total: number; page: number; pageSize: number; totalPages: number; }
+export type ImplementationEventsResponse = ApiSuccess<ImplementationEventsPage>;
+
 export interface CreateImplementationRequest {
   name: string;
   description: string | null;
   templateId: string | null;
   companyId: string | null;
   unitId: string | null;
+  originalExpectedCompletionAt?: string | null;
+  commercialNotes?: string | null;
 }
 
 export interface ListImplementationsQuery {
@@ -244,6 +286,16 @@ export interface ListImplementationsQuery {
 
 export type ImplementationResponse = ApiSuccess<ImplementationDetail>;
 export type ImplementationsResponse = ApiSuccess<ImplementationPage>;
+export interface ImplementationDashboard {
+  counts: { active: number; overdue: number; onTime: number; awaitingAssignment: number; awaitingReceipt: number; completed: number };
+  attention: { id: string; name: string; status: string; companyName: string | null; unitName: string | null; responsible: string | null; originalExpectedCompletionAt: string | null; currentExpectedCompletionAt: string | null; daysLate: number; progress: number }[];
+  riskCriteria: null;
+  filterOptions: { responsibles: { id: string; name: string }[]; companies: { id: string; name: string }[]; units: { id: string; name: string }[] };
+}
+export interface ImplementationDashboardFilters { responsibleId?: string; companyId?: string; unitId?: string; status?: string; from?: string; to?: string; deadline?: string; }
+export type ImplementationDashboardResponse = ApiSuccess<ImplementationDashboard>;
+export interface ScheduleImportRow { key: string; name: string; description: string | null; stageName: string | null; stageStartAt?: string | null; stageEndAt?: string | null; startAt: string | null; endAt: string | null; predecessors: string[]; executorEmails: string[]; supervisorEmail?: string | null; }
+export interface ScheduleImportPreview { valid: boolean; rowsChecked: number; issues: { row: number; field: string; message: string }[]; }
 export type CatalogTemplatesResponse = ApiSuccess<CatalogTemplate[]>;
 export type CatalogTemplateResponse = ApiSuccess<TemplatePreview>;
 export type CatalogUnitsResponse = ApiSuccess<ImplementationUnitContext[]>;

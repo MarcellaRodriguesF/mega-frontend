@@ -13,6 +13,10 @@ export interface ActivitySummary {
   status: ImplementationWorkStatus;
   startedAt: string | null;
   completedAt: string | null;
+  plannedStartAt: string | null;
+  plannedEndAt: string | null;
+  plannedDurationDays: number | null;
+  planningNotes: string | null;
   companyId: string | null;
   companyTradeName: string | null;
   unitId: string | null;

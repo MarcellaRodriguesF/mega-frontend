@@ -12,6 +12,8 @@ import type { UnitFormData } from "@/features/units/schemas/unit-form.schema";
 
 import styles from "./UnitDrawer.module.css";
 
+export type UnitDrawerScope = "all" | "location";
+
 interface UnitDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -19,6 +21,7 @@ interface UnitDrawerProps {
   isLoading?: boolean;
   mode?: "create" | "edit";
   initialData?: Unit;
+  scope?: UnitDrawerScope;
 }
 
 export default function UnitDrawer({
@@ -28,11 +31,13 @@ export default function UnitDrawer({
   isLoading = false,
   mode = "create",
   initialData,
+  scope = "all",
 }: UnitDrawerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loading = isLoading || isSubmitting;
   const isEditing = mode === "edit";
+  const isEditingLocation = isEditing && scope === "location";
 
   async function handleSubmit(data: UnitFormData) {
     try {
@@ -47,11 +52,19 @@ export default function UnitDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      title={isEditing ? "Editar unidade" : "Nova unidade"}
+      title={
+        isEditingLocation
+          ? "Editar localização"
+          : isEditing
+            ? "Editar unidade"
+            : "Nova unidade"
+      }
       description={
-        isEditing
-          ? "Atualize os dados cadastrais da unidade."
-          : "Preencha os dados para cadastrar uma nova unidade."
+        isEditingLocation
+          ? "Atualize o endereço e as coordenadas da unidade."
+          : isEditing
+            ? "Atualize os dados cadastrais da unidade."
+            : "Preencha os dados para cadastrar uma nova unidade."
       }
       footer={
         <div className={styles.actions}>
@@ -75,6 +88,7 @@ export default function UnitDrawer({
         onSubmit={handleSubmit}
         isLoading={loading}
         initialData={initialData}
+        scope={scope}
       />
     </Drawer>
   );

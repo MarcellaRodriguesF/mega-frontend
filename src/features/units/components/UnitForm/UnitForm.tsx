@@ -28,12 +28,14 @@ interface UnitFormProps {
   onSubmit: (data: UnitFormData) => void | Promise<void>;
   isLoading?: boolean;
   initialData?: Unit;
+  scope?: "all" | "location";
 }
 
 export default function UnitForm({
   onSubmit,
   isLoading = false,
   initialData,
+  scope = "all",
 }: UnitFormProps) {
   function getDefaultValues(unit?: Unit): UnitFormInput {
     return {
@@ -61,7 +63,7 @@ export default function UnitForm({
   }
 
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [isLoadingCompanies, setIsLoadingCompanies] = useState(true);
+  const [isLoadingCompanies, setIsLoadingCompanies] = useState(scope === "all");
   const [companiesError, setCompaniesError] = useState("");
   const [isLookingUpLocation, setIsLookingUpLocation] = useState(false);
   const [locationLookupMessage, setLocationLookupMessage] = useState("");
@@ -93,6 +95,8 @@ export default function UnitForm({
   });
 
   useEffect(() => {
+    if (scope === "location") return;
+
     async function loadCompanies() {
       try {
         setCompaniesError("");
@@ -107,7 +111,7 @@ export default function UnitForm({
     }
 
     loadCompanies();
-  }, []);
+  }, [scope]);
 
   const companyOptions = companies.map((company) => ({
     value: company.id,
@@ -239,7 +243,8 @@ export default function UnitForm({
 
   return (
     <form id="unit-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormSection>
+      {scope === "all" && (
+        <FormSection>
         <Input
           label="Nome da unidade"
           placeholder="Ex.: UFV Uberaba 01"
@@ -289,7 +294,8 @@ export default function UnitForm({
               : undefined)
           }
         />
-      </FormSection>
+        </FormSection>
+      )}
 
       <FormSection
         title="Localização geográfica"

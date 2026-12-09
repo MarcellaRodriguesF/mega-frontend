@@ -36,4 +36,7 @@ export interface DataTableProps<T> {
 
   pagination?: boolean;
   pageSizeOptions?: number[];
+  sortKey?: string;
+  sortDirection?: "asc" | "desc";
+  onSortChange?: (key: string, direction: "asc" | "desc") => void;
 }

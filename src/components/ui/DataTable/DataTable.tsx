@@ -39,6 +39,9 @@ export default function DataTable<T>({
   toolbar,
   pagination = true,
   pageSizeOptions = [10, 25, 50, 100],
+  sortKey,
+  sortDirection,
+  onSortChange,
 }: DataTableProps<T>) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizeOptions[0] ?? 10);
@@ -51,6 +54,13 @@ export default function DataTable<T>({
   const endIndex = Math.min(startIndex + pageSize, totalItems);
 
   function handleSort(key: string) {
+    if (onSortChange) {
+      const nextDirection =
+        sortKey === key && sortDirection === "asc" ? "desc" : "asc";
+      onSortChange(key, nextDirection);
+      setCurrentPage(1);
+      return;
+    }
     setSortConfig((current) => {
       if (current?.key !== key) {
         return { key, direction: "asc" };
@@ -66,23 +76,29 @@ export default function DataTable<T>({
     setCurrentPage(1);
   }
 
-  const sortedData = [...data].sort((a, b) => {
-    if (!sortConfig) return 0;
+  const activeSort =
+    onSortChange && sortKey && sortDirection
+      ? { key: sortKey, direction: sortDirection }
+      : sortConfig;
+  const sortedData = onSortChange
+    ? data
+    : [...data].sort((a, b) => {
+        if (!activeSort) return 0;
 
-    const recordA = a as Record<string, unknown>;
-    const recordB = b as Record<string, unknown>;
+        const recordA = a as Record<string, unknown>;
+        const recordB = b as Record<string, unknown>;
 
-    const comparison = String(recordA[sortConfig.key] ?? "").localeCompare(
-      String(recordB[sortConfig.key] ?? ""),
-      "pt-BR",
-      {
-        numeric: true,
-        sensitivity: "base",
-      },
-    );
+        const comparison = String(recordA[activeSort.key] ?? "").localeCompare(
+          String(recordB[activeSort.key] ?? ""),
+          "pt-BR",
+          {
+            numeric: true,
+            sensitivity: "base",
+          },
+        );
 
-    return sortConfig.direction === "asc" ? comparison : -comparison;
-  });
+        return activeSort.direction === "asc" ? comparison : -comparison;
+      });
 
   const paginatedData = pagination
     ? sortedData.slice(startIndex, endIndex)
@@ -173,8 +189,8 @@ export default function DataTable<T>({
                           >
                             {column.header}
 
-                            {sortConfig?.key === String(column.key) ? (
-                              sortConfig.direction === "asc" ? (
+                            {activeSort?.key === String(column.key) ? (
+                              activeSort.direction === "asc" ? (
                                 <CaretUp size={14} />
                               ) : (
                                 <CaretDown size={14} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
+import { SETTINGS_DESTINATIONS } from "@/app/(authenticated)/settings/settings-access";
 import { notificationsApi } from "@/services/api/notifications/notifications.api";
 import {
   ChartBar,
@@ -11,11 +12,8 @@ import {
   ClipboardText,
   Headset,
   House,
-  ListChecks,
-  ShieldCheck,
+  GearSix,
   SolarPanel,
-  Textbox,
-  User,
   Users,
   WifiHigh,
   X,
@@ -109,28 +107,10 @@ export default function Sidebar({
           permission: PERMISSIONS.REPORTS,
         },
         {
-          label: "Templates",
-          href: "/templates",
-          Icon: ListChecks,
+          label: "Configurações",
+          href: "/settings",
+          Icon: GearSix,
           permission: PERMISSIONS.SETTINGS,
-        },
-        {
-          label: "Formulários",
-          href: "/form-templates",
-          Icon: Textbox,
-          permission: PERMISSIONS.SETTINGS,
-        },
-        {
-          label: "Usuários",
-          href: "/users",
-          Icon: User,
-          permission: PERMISSIONS.USERS,
-        },
-        {
-          label: "Perfis de acesso",
-          href: "/access-profiles",
-          Icon: ShieldCheck,
-          permission: PERMISSIONS.ACCESS_PROFILES,
         },
       ],
     },
@@ -197,7 +177,14 @@ export default function Sidebar({
                 )
                 .map(({ label, href, Icon }) => {
                   const active =
-                    pathname === href || pathname.startsWith(`${href}/`);
+                    pathname === href ||
+                    pathname.startsWith(`${href}/`) ||
+                    (href === "/settings" &&
+                      SETTINGS_DESTINATIONS.some(
+                        (destination) =>
+                          pathname === destination.href ||
+                          pathname.startsWith(`${destination.href}/`),
+                      ));
 
                   return (
                     <Link

@@ -190,11 +190,6 @@ export default function TicketDetailsPage({
                 onClick={() => void beginEdit()}
               />
             ) : null}
-            <Button
-              variant="outline"
-              text="Voltar"
-              onClick={() => router.push("/tickets")}
-            />
           </div>
         }
       />

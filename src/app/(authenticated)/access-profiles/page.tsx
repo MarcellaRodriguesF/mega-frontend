@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button/Button";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import PageState from "@/components/ui/PageState/PageState";
+import { useAuth } from "@/contexts/AuthContext";
+import { PERMISSIONS } from "@/constants/enums/permissions";
 
 import AccessProfileDrawer from "@/features/access-profiles/components/AccessProfileDrawer/AccessProfileDrawer";
 import AccessProfileList from "@/features/access-profiles/components/AccessProfileList/AccessProfileList";
@@ -23,38 +27,52 @@ import { getApiErrorMessage } from "@/services/api/error-messages";
 
 export default function AccessProfilesPage() {
   const router = useRouter();
+  const { hasPermission } = useAuth();
+  const canAccess = hasPermission(PERMISSIONS.ACCESS_PROFILES);
+  const canAccessRef = useRef(canAccess);
 
-  const [isListLoading, setIsListLoading] = useState(true);
-  const [profiles, setProfiles] = useState<AccessProfile[]>([]);
+  const [isForbidden, setIsForbidden] = useState(false);
 
   const toast = useToast();
   const { openDrawer, closeDrawer } = useDrawer();
 
-  const loadProfiles = useCallback(async () => {
-    setIsListLoading(true);
-
-    try {
-      const response = await accessProfilesApi.findAll();
-      setProfiles(response.data);
-    } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? getApiErrorMessage(err.code, err.message)
-          : "Não foi possível carregar os perfis de acesso.";
-
-      toast.error(message, {
-        title: "Erro ao carregar perfis",
-      });
-    } finally {
-      setIsListLoading(false);
-    }
-  }, [toast]);
-
   useEffect(() => {
-    loadProfiles();
-  }, [loadProfiles]);
+    canAccessRef.current = canAccess && !isForbidden;
+    if (!canAccess || isForbidden) closeDrawer();
+  }, [canAccess, isForbidden, closeDrawer]);
+
+  const profilesQuery = useQuery({
+    queryKey: ["access-profiles-page"],
+    enabled: canAccess && !isForbidden,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      try {
+        const response = await accessProfilesApi.findAll();
+        return response.data;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 403) {
+          setIsForbidden(true);
+        } else {
+          const message =
+            err instanceof ApiError
+              ? getApiErrorMessage(err.code, err.message)
+              : "Não foi possível carregar os perfis de acesso.";
+          toast.error(message, { title: "Erro ao carregar perfis" });
+        }
+        throw err;
+      }
+    },
+  });
+  const profiles = profilesQuery.data ?? [];
+  const isListLoading = profilesQuery.isFetching;
 
   async function handleCreateAccessProfile(data: AccessProfileFormData) {
+    if (!canAccessRef.current) {
+      throw new Error("Sem permissão para cadastrar perfis de acesso.");
+    }
     try {
       const response = await accessProfilesApi.create({
         name: data.name,
@@ -70,6 +88,10 @@ export default function AccessProfilesPage() {
 
       router.push(`/access-profiles/${response.data.id}`);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setIsForbidden(true);
+        throw err;
+      }
       const message =
         err instanceof ApiError
           ? getApiErrorMessage(err.code, err.message)
@@ -97,6 +119,17 @@ export default function AccessProfilesPage() {
     router.push(`/access-profiles/${profile.id}`);
   }
 
+  if (!canAccess || isForbidden) {
+    return (
+      <PageContainer>
+        <PageState
+          type="forbidden"
+          title="Sem permissão para perfis de acesso"
+        />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
       <PageHeader
@@ -105,11 +138,22 @@ export default function AccessProfilesPage() {
         action={<Button text="Novo perfil" onClick={handleOpenCreateDrawer} />}
       />
 
-      <AccessProfileList
-        profiles={profiles}
-        isLoading={isListLoading}
-        onEdit={handleOpenProfile}
-      />
+      {profilesQuery.isError ? (
+        <PageState
+          type="error"
+          title="Não foi possível carregar os perfis de acesso"
+          action={{
+            label: "Tentar novamente",
+            onClick: () => void profilesQuery.refetch(),
+          }}
+        />
+      ) : (
+        <AccessProfileList
+          profiles={profiles}
+          isLoading={isListLoading}
+          onEdit={handleOpenProfile}
+        />
+      )}
     </PageContainer>
   );
 }

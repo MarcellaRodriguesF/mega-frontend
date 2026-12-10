@@ -101,11 +101,6 @@ export default function FormTemplatesPage() {
         action={
           <>
             <Button
-              variant="outline"
-              text="Templates"
-              onClick={() => router.push("/templates")}
-            />
-            <Button
               text="Novo formulário"
               onClick={() => setIsCreateOpen(true)}
             />

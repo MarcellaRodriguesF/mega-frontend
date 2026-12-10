@@ -301,13 +301,6 @@ export default function TicketsPage() {
         description="Registre ocorrências, acompanhe o andamento e consulte o histórico."
         action={
           <div className={styles.actions}>
-            {canManageReasons ? (
-              <Button
-                variant="outline"
-                text="Motivos"
-                onClick={() => setReasonOpen(true)}
-              />
-            ) : null}
             {canImport ? (
               <Button
                 variant="outline"
@@ -352,11 +345,7 @@ export default function TicketsPage() {
             ) : null}
             {canCreate ? (
               <Button
-                text={
-                  <>
-                    <Plus size={17} /> Novo chamado
-                  </>
-                }
+                text="Novo chamado"
                 onClick={() => router.push("/tickets/new")}
               />
             ) : null}

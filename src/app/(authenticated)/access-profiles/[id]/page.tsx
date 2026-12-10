@@ -9,6 +9,10 @@ import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
 import AccessProfileDrawer from "@/features/access-profiles/components/AccessProfileDrawer/AccessProfileDrawer";
 import FormActions from "@/components/ui/FormActions/FormActions";
 import FormPageLayout from "@/components/layout/FormPageLayout/FormPageLayout";
+import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
+import PageState from "@/components/ui/PageState/PageState";
+import { useAuth } from "@/contexts/AuthContext";
+import { PERMISSIONS } from "@/constants/enums/permissions";
 import { useDrawer } from "@/hooks/useDrawer";
 
 import PermissionGroup from "@/features/access-profiles/components/PermissionGroup/PermissionGroup";
@@ -49,6 +53,9 @@ function normalizePermissionCodes(codes: string[]) {
 
 export default function AccessProfileDetailsPage() {
   const params = useParams<{ id: string }>();
+  const { hasPermission } = useAuth();
+  const canAccess = hasPermission(PERMISSIONS.ACCESS_PROFILES);
+  const canAccessRef = useRef(canAccess);
   const toast = useToast();
   const { openDrawer, closeDrawer } = useDrawer();
 
@@ -65,6 +72,7 @@ export default function AccessProfileDetailsPage() {
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [isForbidden, setIsForbidden] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const profileLoadRequestId = useRef(0);
 
@@ -80,8 +88,15 @@ export default function AccessProfileDetailsPage() {
 
   const { isDirty } = useFormChanges(initialData, currentData);
 
+  useEffect(() => {
+    canAccessRef.current = canAccess && !isForbidden;
+    if (!canAccess || isForbidden) closeDrawer();
+  }, [canAccess, isForbidden, closeDrawer]);
+
   const loadProfile = useCallback(async () => {
+    if (!canAccessRef.current) return;
     const requestId = ++profileLoadRequestId.current;
+    setIsLoading(true);
 
     try {
       const [profileResponse, permissionsResponse] = await Promise.all([
@@ -116,6 +131,11 @@ export default function AccessProfileDetailsPage() {
     } catch (error) {
       if (requestId !== profileLoadRequestId.current) return;
 
+      if (error instanceof ApiError && error.status === 403) {
+        setIsForbidden(true);
+        return;
+      }
+
       const message =
         error instanceof ApiError
           ? getApiErrorMessage(error.code, error.message)
@@ -130,6 +150,7 @@ export default function AccessProfileDetailsPage() {
   }, [profileId, toast]);
 
   useEffect(() => {
+    if (!canAccess || isForbidden) return;
     let isActive = true;
 
     queueMicrotask(() => {
@@ -140,7 +161,7 @@ export default function AccessProfileDetailsPage() {
       isActive = false;
       profileLoadRequestId.current += 1;
     };
-  }, [loadProfile]);
+  }, [canAccess, isForbidden, loadProfile]);
 
   function handleRetryProfileLoad() {
     setIsLoading(true);
@@ -150,7 +171,7 @@ export default function AccessProfileDetailsPage() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!profile || !isDirty || isSaving) return;
+    if (!canAccessRef.current || !profile || !isDirty || isSaving) return;
 
     setIsSaving(true);
 
@@ -184,6 +205,10 @@ export default function AccessProfileDetailsPage() {
         title: "Perfil atualizado!",
       });
     } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        setIsForbidden(true);
+        return;
+      }
       const message =
         error instanceof ApiError
           ? getApiErrorMessage(error.code, error.message)
@@ -211,7 +236,7 @@ export default function AccessProfileDetailsPage() {
     description: string;
     status?: UserStatus;
   }) {
-    if (!profile || isSaving) return;
+    if (!canAccessRef.current || !profile || isSaving) return;
 
     setIsSaving(true);
 
@@ -243,6 +268,10 @@ export default function AccessProfileDetailsPage() {
       });
       closeDrawer();
     } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        setIsForbidden(true);
+        return;
+      }
       const message =
         error instanceof ApiError
           ? getApiErrorMessage(error.code, error.message)
@@ -268,7 +297,18 @@ export default function AccessProfileDetailsPage() {
     );
   }
 
-  if (isLoading || profile?.id !== profileId) {
+  if (!canAccess || isForbidden) {
+    return (
+      <PageContainer>
+        <PageState
+          type="forbidden"
+          title="Sem permissão para perfis de acesso"
+        />
+      </PageContainer>
+    );
+  }
+
+  if (isLoading) {
     return (
       <FormPageLayout
         title="Carregando perfil..."
@@ -279,7 +319,7 @@ export default function AccessProfileDetailsPage() {
     );
   }
 
-  if (!profile || !initialData) {
+  if (!profile || profile.id !== profileId || !initialData) {
     return (
       <FormPageLayout
         title="Perfil de acesso"

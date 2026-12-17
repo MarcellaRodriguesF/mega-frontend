@@ -1,8 +1,8 @@
 "use client";
 
-import { use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button/Button";
@@ -18,12 +18,25 @@ import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
+import {
+  ActivityDeadlineColor,
+  ActivityDeadlineLabel,
+} from "@/constants/enums/activities/activity-deadline-status.enum";
+import {
+  ImplementationStatusColor,
+  ImplementationStatusLabel,
+} from "@/constants/enums/implementations/implementation-status.enum";
 import { ActivityRequirementTypeLabel } from "@/constants/enums/templates/activity-requirement-type.enum";
 import { EvidenceTypeLabel } from "@/constants/enums/templates/evidence-type";
 import {
   ImplementationWorkStatusColor,
   ImplementationWorkStatusLabel,
 } from "@/constants/enums/implementations/implementation-work-status.enum";
+import ActivityEditDrawer, {
+  type ActivityEditMode,
+} from "@/features/activities/components/ActivityEditDrawer/ActivityEditDrawer";
+import ActivityExecutionActions from "@/features/activities/components/ActivityExecutionActions/ActivityExecutionActions";
+import { formatDateTime, formatPlannedDay } from "@/features/activities/activity-format";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import type { AssignmentRole } from "@/services/api/activities/activities.types";
 import { ApiError } from "@/services/api/api-client";
@@ -43,22 +56,34 @@ function messageFrom(error: unknown, fallback: string) {
     : fallback;
 }
 
-export default function ActivityDetailsPage({
+/** Só aceita retorno para a própria Central (evita redirecionamento arbitrário). */
+function safeBackQuery(value: string | null) {
+  if (!value || value.length > 1000 || value.includes("://") || value.startsWith("/")) return "";
+  return value;
+}
+
+function ActivityDetailsContent({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { hasPermission, user } = useAuth();
+  const { hasPermission } = useAuth();
   const toast = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const back = safeBackQuery(searchParams.get("back"));
   const queryClient = useQueryClient();
   const canAccess = hasPermission(PERMISSIONS.ACTIVITIES);
   const canAssign = hasPermission(PERMISSIONS.ACTIVITIES_ASSIGN);
-  const canManageActivities = hasPermission(PERMISSIONS.ACTIVITIES_MANAGE);
-  const canExecute = hasPermission(PERMISSIONS.ACTIVITIES_EXECUTE);
-  const canComplete = hasPermission(PERMISSIONS.ACTIVITIES_COMPLETE);
   const canLink = hasPermission(PERMISSIONS.ACTIVITIES_LINK);
+  const canUpdate = hasPermission(PERMISSIONS.ACTIVITIES_UPDATE);
+  const canPlan = hasPermission(PERMISSIONS.ACTIVITIES_PLAN);
+  const [editMode, setEditMode] = useState<ActivityEditMode | null>(null);
+
+  function goBack() {
+    router.push(back ? `/activities?${back}` : "/activities");
+  }
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState<AssignmentRole>("EXECUTOR");
   const [implementationId, setImplementationId] = useState("");
@@ -69,6 +94,11 @@ export default function ActivityDetailsPage({
   const activityQuery = useQuery({
     queryKey: ["activity", id],
     queryFn: () => activitiesApi.findById(id),
+    enabled: canAccess,
+  });
+  const historyQuery = useQuery({
+    queryKey: ["activity-history", id],
+    queryFn: () => activitiesApi.history(id),
     enabled: canAccess,
   });
   const usersQuery = useQuery({
@@ -93,7 +123,10 @@ export default function ActivityDetailsPage({
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["activity", id] });
+    await queryClient.invalidateQueries({ queryKey: ["activity-history", id] });
     await queryClient.invalidateQueries({ queryKey: ["activities"] });
+    await queryClient.invalidateQueries({ queryKey: ["activities-summary"] });
+    await queryClient.invalidateQueries({ queryKey: ["activities-catalog"] });
     await queryClient.invalidateQueries({ queryKey: ["implementation"] });
     if (linkedImplementationId) {
       await queryClient.invalidateQueries({
@@ -147,7 +180,7 @@ export default function ActivityDetailsPage({
           title="Não foi possível carregar a atividade"
           action={{
             label: "Voltar",
-            onClick: () => router.push("/activities"),
+            onClick: goBack,
           }}
         />
       </PageContainer>
@@ -155,17 +188,24 @@ export default function ActivityDetailsPage({
   }
 
   const activity = activityQuery.data.data;
-  const isExecutor = activity.assignments.some(
-    (assignment) =>
-      assignment.userId === user?.id && assignment.role === "EXECUTOR",
+  const linkToActivity = (activityId: string) =>
+    back ? `/activities/${activityId}?back=${encodeURIComponent(back)}` : `/activities/${activityId}`;
+  const history = historyQuery.data?.data;
+  // Mesma regra do backend: edição e planejamento exigem a implantação recebida.
+  const awaitingHandoff = activity.implementation?.status === "WAITING_ASSIGNMENT" ||
+    activity.implementation?.status === "WAITING_RECEIPT";
+  const editBlockedReason = awaitingHandoff
+    ? "A implantação precisa ser recebida antes de editar ou planejar a atividade."
+    : undefined;
+  const editButton = (label: string, mode: ActivityEditMode) => (
+    <Button
+      variant="outline"
+      text={label}
+      disabled={Boolean(editBlockedReason)}
+      title={editBlockedReason}
+      onClick={() => setEditMode(mode)}
+    />
   );
-  const isSupervisor = activity.assignments.some(
-    (assignment) =>
-      assignment.userId === user?.id && assignment.role === "SUPERVISOR",
-  );
-  const canExecuteActivity = canManageActivities || (canExecute && isExecutor);
-  const canCompleteActivity =
-    canManageActivities || (canComplete && isSupervisor);
 
   return (
     <PageContainer>
@@ -178,71 +218,125 @@ export default function ActivityDetailsPage({
               label={ImplementationWorkStatusLabel(activity.status)}
               color={ImplementationWorkStatusColor(activity.status)}
             />
-            {canExecuteActivity && activity.status === "NOT_STARTED" ? (
-              <Button
-                text="Iniciar"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => activitiesApi.start(id),
-                    "Execução iniciada.",
-                    "Não foi possível iniciar.",
-                  )
-                }
-              />
-            ) : null}
-            {canCompleteActivity && activity.status !== "COMPLETED" ? (
-              <Button
-                variant={
-                  activity.status === "IN_PROGRESS" ? "primary" : "secondary"
-                }
-                text="Concluir"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => activitiesApi.complete(id),
-                    "Atividade concluída.",
-                    "Não foi possível concluir.",
-                  )
-                }
-              />
-            ) : null}
-            <Button
-              variant="outline"
-              text="Voltar"
-              onClick={() => router.push("/activities")}
-            />
+            <ActivityExecutionActions activity={activity} />
+            <Button variant="outline" text="Voltar" onClick={goBack} />
           </div>
         }
       />
 
-      <Card title="Contexto da atividade" display="default">
+      <Card
+        title="Contexto da atividade"
+        display="default"
+        description={canUpdate || canPlan ? editBlockedReason : undefined}
+        actions={canUpdate ? editButton("Editar", "details") : undefined}
+      >
         <InfoCardGrid className={styles.contextGrid}>
           <InfoField
             label="Implantação"
             value={
               activity.implementation ? (
-                <Link href={`/implementations/${activity.implementation.id}`}>
-                  {activity.implementation.name}
-                </Link>
+                <span className={styles.inline}>
+                  <Link href={`/implementations/${activity.implementation.id}`}>
+                    {activity.implementation.name}
+                  </Link>
+                  <StatusBadge
+                    label={ImplementationStatusLabel(activity.implementation.status)}
+                    color={ImplementationStatusColor(activity.implementation.status)}
+                  />
+                </span>
               ) : (
                 "Independente"
               )
             }
           />
+          <InfoField label="Cliente" value={activity.company?.name || "Não informado"} />
+          <InfoField label="Unidade" value={activity.unit?.name || "Não informada"} />
+          <InfoField label="Etapa" value={activity.stage?.name || "Sem etapa"} />
           <InfoField
-            label="Cliente"
-            value={activity.companyTradeName || "Não informado"}
+            label="Executor"
+            value={
+              activity.executors.length
+                ? activity.executors.map((person) => person.userName).join(", ")
+                : "Não atribuído"
+            }
           />
-          <InfoField
-            label="Unidade"
-            value={activity.unitName || "Não informada"}
-          />
-          <InfoField
-            label="Etapa"
-            value={activity.stage?.name || "Sem etapa"}
-          />
+          <InfoField label="Supervisor" value={activity.supervisor?.userName || "Não atribuído"} />
         </InfoCardGrid>
+      </Card>
+
+      <Card
+        title="Prazo e execução"
+        display="default"
+        actions={canPlan ? editButton("Editar planejamento", "planning") : undefined}
+      >
+        <InfoCardGrid className={styles.contextGrid}>
+          <InfoField label="Início planejado" value={formatPlannedDay(activity.plannedStartAt) ?? "Não definido"} />
+          <InfoField label="Conclusão planejada" value={formatPlannedDay(activity.plannedEndAt) ?? "Não definida"} />
+          <InfoField
+            label="Duração"
+            value={
+              activity.plannedDurationDays
+                ? `${activity.plannedDurationDays} ${activity.plannedDurationDays === 1 ? "dia corrido" : "dias corridos"}`
+                : "Não definida"
+            }
+          />
+          <InfoField
+            label="Situação do prazo"
+            value={
+              <StatusBadge
+                label={ActivityDeadlineLabel(activity.deadline.status, activity.deadline.daysOverdue)}
+                color={ActivityDeadlineColor(activity.deadline.status)}
+              />
+            }
+          />
+          <InfoField label="Iniciada em" value={formatDateTime(activity.startedAt) ?? "—"} />
+          <InfoField label="Concluída em" value={formatDateTime(activity.completedAt) ?? "—"} />
+        </InfoCardGrid>
+        {activity.planningNotes ? <p className={styles.notes}>{activity.planningNotes}</p> : null}
+      </Card>
+
+      <Card
+        title="Dependências"
+        display="default"
+        description="A atividade só pode ser iniciada ou concluída quando todas as predecessoras estiverem concluídas."
+      >
+        {activity.dependencies.blocked ? (
+          <p className={styles.blocked}>
+            Bloqueada: conclua {activity.dependencies.pending.length === 1 ? "a predecessora" : "as predecessoras"}{" "}
+            {activity.dependencies.pending.map((item) => `“${item.name}”`).join(", ")} para liberar a execução.
+          </p>
+        ) : null}
+        {activity.predecessors.length === 0 ? (
+          <p className={styles.emptyAssignments}>Esta atividade não depende de outras atividades.</p>
+        ) : (
+          <div className={styles.assignmentList}>
+            {activity.predecessors.map((item) => (
+              <div className={styles.assignment} key={item.dependencyId}>
+                <Link href={linkToActivity(item.id)}>{item.name}</Link>
+                <StatusBadge
+                  label={item.status === "COMPLETED" ? "Satisfeita" : `Pendente · ${ImplementationWorkStatusLabel(item.status)}`}
+                  color={item.status === "COMPLETED" ? "green" : "red"}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        {activity.successors.length > 0 ? (
+          <>
+            <p className={styles.subheading}>Atividades que dependem desta</p>
+            <div className={styles.assignmentList}>
+              {activity.successors.map((item) => (
+                <div className={styles.assignment} key={item.dependencyId}>
+                  <Link href={linkToActivity(item.id)}>{item.name}</Link>
+                  <StatusBadge
+                    label={ImplementationWorkStatusLabel(item.status)}
+                    color={ImplementationWorkStatusColor(item.status)}
+                  />
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
       </Card>
 
       <Card
@@ -538,6 +632,68 @@ export default function ActivityDetailsPage({
           ))}
         </Card>
       ) : null}
+
+      <Card
+        title="Histórico de alterações"
+        display="default"
+        description="Planejamento, dependências, atribuições, início e conclusão registrados na implantação."
+      >
+        {historyQuery.isLoading ? (
+          <p className={styles.emptyAssignments}>Carregando histórico...</p>
+        ) : historyQuery.isError ? (
+          <p className={styles.emptyAssignments}>
+            Não foi possível carregar o histórico.{" "}
+            <button type="button" className={styles.linkButton} onClick={() => historyQuery.refetch()}>
+              Tentar novamente
+            </button>
+          </p>
+        ) : !history || history.items.length === 0 ? (
+          <p className={styles.emptyAssignments}>
+            {activity.independent
+              ? "Atividades independentes não têm eventos de implantação; movimentações aparecem acima."
+              : "Nenhuma alteração registrada para esta atividade."}
+          </p>
+        ) : (
+          <ol className={styles.history}>
+            {history.items.map((event) => (
+              <li key={event.id}>
+                <strong>{event.description}</strong>
+                <span>
+                  {formatDateTime(event.createdAt)} · {event.actorName}
+                  {event.reason ? ` · Motivo: ${event.reason}` : ""}
+                </span>
+              </li>
+            ))}
+            {history.total > history.items.length ? (
+              <li>
+                <span>
+                  Exibindo os {history.items.length} eventos mais recentes de {history.total}.
+                </span>
+              </li>
+            ) : null}
+          </ol>
+        )}
+      </Card>
+      <ActivityEditDrawer activity={activity} mode={editMode} onClose={() => setEditMode(null)} />
     </PageContainer>
+  );
+}
+
+export default function ActivityDetailsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  // useSearchParams (retorno à Central com filtros) exige limite de Suspense.
+  return (
+    <Suspense
+      fallback={
+        <PageContainer>
+          <PageState type="loading" title="Carregando atividade" />
+        </PageContainer>
+      }
+    >
+      <ActivityDetailsContent params={params} />
+    </Suspense>
   );
 }

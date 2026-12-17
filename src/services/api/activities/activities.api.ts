@@ -2,6 +2,10 @@ import { apiClient } from "../api-client";
 
 import type {
   ActivitiesResponse,
+  ActivityCentralCatalogResponse,
+  ActivityCentralFilters,
+  ActivityCentralSummaryResponse,
+  ActivityHistoryResponse,
   ActivityResponse,
   AssignableUsersResponse,
   AssignmentRole,
@@ -19,6 +23,23 @@ function toQuery(params: Record<string, string | number | undefined>) {
 
   const query = searchParams.toString();
   return query ? `?${query}` : "";
+}
+
+function filterParams(params: ActivityCentralFilters) {
+  return {
+    scope: params.scope,
+    assignee: params.assignee,
+    status: params.status,
+    situation: params.situation,
+    companyId: params.companyId,
+    unitId: params.unitId,
+    implementationId: params.implementationId,
+    executorId: params.executorId,
+    supervisorId: params.supervisorId,
+    from: params.from,
+    to: params.to,
+    search: params.search,
+  };
 }
 
 export const activitiesApi = {
@@ -42,14 +63,26 @@ export const activitiesApi = {
   findAll(params: ListActivitiesQuery = {}): Promise<ActivitiesResponse> {
     return apiClient.get<ActivitiesResponse>(
       `/activities${toQuery({
+        ...filterParams(params),
         page: params.page,
         pageSize: params.pageSize,
-        scope: params.scope,
-        companyId: params.companyId,
-        unitId: params.unitId,
-        implementationId: params.implementationId,
-        status: params.status,
       })}`,
+    );
+  },
+
+  summary(params: ActivityCentralFilters = {}): Promise<ActivityCentralSummaryResponse> {
+    return apiClient.get<ActivityCentralSummaryResponse>(
+      `/activities/summary${toQuery(filterParams(params))}`,
+    );
+  },
+
+  centralCatalog(): Promise<ActivityCentralCatalogResponse> {
+    return apiClient.get<ActivityCentralCatalogResponse>("/activities/catalog/filters");
+  },
+
+  history(id: string, page = 1, pageSize = 50): Promise<ActivityHistoryResponse> {
+    return apiClient.get<ActivityHistoryResponse>(
+      `/activities/${id}/history${toQuery({ page, pageSize })}`,
     );
   },
 

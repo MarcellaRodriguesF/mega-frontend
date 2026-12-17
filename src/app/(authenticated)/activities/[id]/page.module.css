@@ -117,3 +117,66 @@
     flex-basis: 100%;
   }
 }
+
+/* Central de Atividades (Entrega 2): somente tokens e padrões existentes. */
+.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.notes {
+  margin: var(--spacing-3) 0 0;
+  color: var(--color-text-secondary);
+  white-space: pre-line;
+}
+
+.blocked {
+  margin: 0 0 var(--spacing-3);
+  padding: var(--spacing-3);
+  border-radius: var(--radius-md);
+  color: var(--color-status-red);
+  background: var(--color-status-red-bg);
+}
+
+.subheading {
+  margin: var(--spacing-4) 0 var(--spacing-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.history li span {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}

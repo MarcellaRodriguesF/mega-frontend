@@ -3,15 +3,17 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, UploadSimple, X } from "@phosphor-icons/react";
+import { FunnelSimple, UploadSimple, X } from "@phosphor-icons/react";
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
 import DataTable from "@/components/ui/DataTable/DataTable";
+import Drawer from "@/components/layout/Drawer/Drawer";
 import Input from "@/components/ui/Input/Input";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
 import Select from "@/components/ui/Select/Select";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
+import Tabs from "@/components/ui/Tabs/Tabs";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
@@ -20,6 +22,7 @@ import { ticketsApi } from "@/services/api/tickets/tickets.api";
 import type {
   Ticket,
   TicketQuery,
+  TicketStats,
   TicketStatus,
 } from "@/services/api/tickets/tickets.types";
 import styles from "./page.module.css";
@@ -82,6 +85,50 @@ function downloadIssues(
   URL.revokeObjectURL(url);
 }
 
+function filterCount(filters: TicketQuery, search: string) {
+  return [
+    search.trim(),
+    filters.companyId,
+    filters.unitId,
+    filters.providerId,
+    filters.reasonId,
+    filters.status,
+    filters.openedFrom,
+    filters.openedTo,
+    filters.closedFrom,
+    filters.closedTo,
+  ].filter(Boolean).length;
+}
+
+function DistributionList({ items }: { items: TicketStats["byProvider"] }) {
+  if (!items.length) {
+    return <p className={styles.muted}>Sem chamados no período selecionado.</p>;
+  }
+
+  const maximum = Math.max(...items.map((item) => item.count), 1);
+  return (
+    <div className={styles.barList}>
+      {items.slice(0, 5).map((item) => (
+        <div className={styles.barRow} key={item.id}>
+          <div className={styles.barLabel}>
+            <span>{item.name}</span>
+            <strong>{item.count}</strong>
+          </div>
+          <div
+            className={styles.barTrack}
+            role="img"
+            aria-label={`${item.name}: ${item.count} chamados`}
+          >
+            <span
+              style={{ width: `${Math.max((item.count / maximum) * 100, 3)}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function TicketsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -92,13 +139,22 @@ export default function TicketsPage() {
   const canCreate = hasPermission(PERMISSIONS.TICKETS_CREATE);
   const canImport = hasPermission(PERMISSIONS.TICKETS_IMPORT);
   const canExport = hasPermission(PERMISSIONS.TICKETS_EXPORT);
-  const canManageReasons = hasPermission(PERMISSIONS.TICKETS_MANAGE_REASONS);
   const [page, setPage] = useState(1);
+  const [tab, setTab] = useState("list");
+  const [searchDraft, setSearchDraft] = useState("");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<TicketQuery>(() => ({
     companyId: searchParams.get("companyId") || undefined,
     providerId: searchParams.get("providerId") || undefined,
+    sortBy: "openedAt",
+    sortDirection: "asc",
   }));
+  const [draftFilters, setDraftFilters] = useState<TicketQuery>(filters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dashboardRange, setDashboardRange] = useState({
+    openedFrom: "",
+    openedTo: "",
+  });
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<
@@ -114,11 +170,8 @@ export default function TicketsPage() {
   const [mapping, setMapping] = useState<Record<string, string | undefined>>(
     {},
   );
+  const [mappingChanged, setMappingChanged] = useState(false);
   const [validRowsOnly, setValidRowsOnly] = useState(false);
-  const [reasonName, setReasonName] = useState("");
-  const [reasonDescription, setReasonDescription] = useState("");
-  const [reasonOpen, setReasonOpen] = useState(false);
-
   const queryParams = useMemo(
     () => ({ ...filters, search: search || undefined, page, pageSize: 20 }),
     [filters, page, search],
@@ -126,13 +179,29 @@ export default function TicketsPage() {
   const ticketsQuery = useQuery({
     queryKey: ["tickets", queryParams],
     queryFn: () => ticketsApi.list(queryParams),
-    enabled: canAccess,
+    enabled: canAccess && tab === "list",
   });
   const statsQuery = useQuery({
     queryKey: ["tickets-stats", filters, search],
     queryFn: () =>
       ticketsApi.stats({ ...filters, search: search || undefined }),
-    enabled: canAccess,
+    enabled: canAccess && tab === "list",
+  });
+  const dashboardStatsQuery = useQuery({
+    queryKey: ["tickets-dashboard-stats", dashboardRange],
+    queryFn: () =>
+      ticketsApi.stats({
+        openedFrom: dashboardRange.openedFrom || undefined,
+        openedTo: dashboardRange.openedTo || undefined,
+      }),
+    enabled:
+      canAccess &&
+      tab === "dashboard" &&
+      !(
+        dashboardRange.openedFrom &&
+        dashboardRange.openedTo &&
+        dashboardRange.openedFrom > dashboardRange.openedTo
+      ),
   });
   const catalogsQuery = useQuery({
     queryKey: ["tickets-catalogs"],
@@ -140,24 +209,26 @@ export default function TicketsPage() {
     enabled: canAccess,
   });
   const reasonsQuery = useQuery({
-    queryKey: ["ticket-reasons", canManageReasons],
-    queryFn: () => ticketsApi.reasons(canManageReasons),
+    queryKey: ["ticket-reasons", false],
+    queryFn: () => ticketsApi.reasons(),
     enabled: canAccess,
   });
   const companies = catalogsQuery.data?.data.companies ?? [];
   const providers = catalogsQuery.data?.data.providers ?? [];
   const reasons = reasonsQuery.data?.data ?? [];
   const unitsQuery = useQuery({
-    queryKey: ["ticket-units", filters.companyId],
-    queryFn: () => ticketsApi.units(filters.companyId!),
-    enabled: canAccess && Boolean(filters.companyId),
+    queryKey: ["ticket-units", draftFilters.companyId],
+    queryFn: () => ticketsApi.units(draftFilters.companyId!),
+    enabled: canAccess && Boolean(draftFilters.companyId),
   });
   const units = unitsQuery.data?.data ?? [];
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["tickets"] });
-    await queryClient.invalidateQueries({ queryKey: ["tickets-stats"] });
-    await queryClient.invalidateQueries({ queryKey: ["ticket-reasons"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["tickets"] }),
+      queryClient.invalidateQueries({ queryKey: ["tickets-stats"] }),
+      queryClient.invalidateQueries({ queryKey: ["tickets-dashboard-stats"] }),
+    ]);
   };
 
   const previewMutation = useMutation({
@@ -165,6 +236,7 @@ export default function TicketsPage() {
     onSuccess: (response) => {
       setPreview(response.data);
       setMapping(response.data.mapping ?? {});
+      setMappingChanged(false);
     },
     onError: (error) =>
       toast.error(
@@ -197,26 +269,6 @@ export default function TicketsPage() {
           : "Não foi possível importar os chamados.",
       ),
   });
-  const createReasonMutation = useMutation({
-    mutationFn: () =>
-      ticketsApi.createReason({
-        name: reasonName,
-        description: reasonDescription || null,
-      }),
-    onSuccess: async () => {
-      toast.success("Motivo cadastrado.");
-      setReasonName("");
-      setReasonDescription("");
-      setReasonOpen(false);
-      await refresh();
-    },
-    onError: (error) =>
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível criar o motivo.",
-      ),
-  });
 
   if (!canAccess)
     return (
@@ -231,7 +283,28 @@ export default function TicketsPage() {
 
   const items = ticketsQuery.data?.data.items ?? [];
   const totals = statsQuery.data?.data.byStatus;
+  const dashboardTotals = dashboardStatsQuery.data?.data.byStatus;
+  const invalidDashboardRange = Boolean(
+    dashboardRange.openedFrom &&
+    dashboardRange.openedTo &&
+    dashboardRange.openedFrom > dashboardRange.openedTo,
+  );
+  const invalidFilterRanges = Boolean(
+    (draftFilters.openedFrom &&
+      draftFilters.openedTo &&
+      draftFilters.openedFrom > draftFilters.openedTo) ||
+    (draftFilters.closedFrom &&
+      draftFilters.closedTo &&
+      draftFilters.closedFrom > draftFilters.closedTo),
+  );
   const tableColumns = [
+    {
+      key: "number",
+      header: "Número",
+      sortable: true,
+      mobileRole: "title" as const,
+      render: (ticket: Ticket) => <strong>#{ticket.number}</strong>,
+    },
     {
       key: "name",
       header: "Nome",
@@ -301,375 +374,524 @@ export default function TicketsPage() {
         description="Registre ocorrências, acompanhe o andamento e consulte o histórico."
         action={
           <div className={styles.actions}>
-            {canImport ? (
-              <Button
-                variant="outline"
-                text={
-                  <>
-                    <UploadSimple size={17} /> Importar
-                  </>
-                }
-                onClick={() => {
-                  setImportOpen(true);
-                  setImportFile(null);
-                  setPreview(null);
-                  setImportResult(null);
-                }}
-              />
-            ) : null}
-            {canExport ? (
-              <>
-                <Button
-                  variant="outline"
-                  text="Exportar CSV"
-                  onClick={() =>
-                    void ticketsApi
-                      .export(queryParams, "csv")
-                      .catch(() =>
-                        toast.error("Não foi possível exportar CSV."),
-                      )
-                  }
-                />
-                <Button
-                  variant="outline"
-                  text="Exportar XLSX"
-                  onClick={() =>
-                    void ticketsApi
-                      .export(queryParams, "xlsx")
-                      .catch(() =>
-                        toast.error("Não foi possível exportar XLSX."),
-                      )
-                  }
-                />
-              </>
-            ) : null}
             {canCreate ? (
               <Button
                 text="Novo chamado"
                 onClick={() => router.push("/tickets/new")}
               />
             ) : null}
+            {canImport || canExport ? (
+              <details className={styles.menu}>
+                <summary aria-label="Mais ações de chamados">⋯</summary>
+                <div className={styles.menuItems}>
+                  {canImport ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImportOpen(true);
+                        setImportFile(null);
+                        setPreview(null);
+                        setImportResult(null);
+                        setMappingChanged(false);
+                      }}
+                    >
+                      <UploadSimple size={17} /> Importar
+                    </button>
+                  ) : null}
+                  {canExport ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void ticketsApi
+                            .export(queryParams, "csv")
+                            .catch(() =>
+                              toast.error("Não foi possível exportar CSV."),
+                            )
+                        }
+                      >
+                        Exportar CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void ticketsApi
+                            .export(queryParams, "xlsx")
+                            .catch(() =>
+                              toast.error("Não foi possível exportar XLSX."),
+                            )
+                        }
+                      >
+                        Exportar XLSX
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </details>
+            ) : null}
           </div>
         }
       />
 
-      <section className={styles.metrics} aria-label="Indicadores de chamados">
-        <Card title="Total" display="default">
-          <strong>{statsQuery.data?.data.total ?? "—"}</strong>
-        </Card>
-        <Card title="Abertos" display="default">
-          <strong>{totals?.OPEN ?? "—"}</strong>
-        </Card>
-        <Card title="Em andamento" display="default">
-          <strong>{totals?.IN_PROGRESS ?? "—"}</strong>
-        </Card>
-        <Card title="Concluídos" display="default">
-          <strong>{totals?.CLOSED ?? "—"}</strong>
-        </Card>
-      </section>
-      {statsQuery.isError ? (
-        <PageState
-          type="error"
-          title="Não foi possível calcular os indicadores"
-          action={{
-            label: "Tentar novamente",
-            onClick: () => void statsQuery.refetch(),
-          }}
-        />
-      ) : null}
-      {catalogsQuery.isError || reasonsQuery.isError ? (
-        <PageState
-          type="error"
-          title="Não foi possível carregar todos os filtros"
-          action={{
-            label: "Tentar novamente",
-            onClick: () => {
-              void catalogsQuery.refetch();
-              void reasonsQuery.refetch();
-            },
-          }}
-        />
-      ) : null}
-      <section
-        className={styles.breakdowns}
-        aria-label="Distribuição dos chamados"
-      >
-        <Card title="Por provedor" display="default">
-          {(statsQuery.data?.data.byProvider ?? []).slice(0, 5).map((item) => (
-            <div className={styles.breakdownRow} key={item.id}>
-              <span>{item.name}</span>
-              <strong>{item.count}</strong>
-            </div>
-          ))}
-        </Card>
-        <Card title="Por cliente" display="default">
-          {(statsQuery.data?.data.byCompany ?? []).slice(0, 5).map((item) => (
-            <div className={styles.breakdownRow} key={item.id}>
-              <span>{item.name}</span>
-              <strong>{item.count}</strong>
-            </div>
-          ))}
-        </Card>
-        <Card title="Por motivo" display="default">
-          {(statsQuery.data?.data.byReason ?? []).slice(0, 5).map((item) => (
-            <div className={styles.breakdownRow} key={item.id}>
-              <span>{item.name}</span>
-              <strong>{item.count}</strong>
-            </div>
-          ))}
-        </Card>
-      </section>
+      <Tabs
+        items={[
+          { value: "list", label: "Lista" },
+          { value: "dashboard", label: "Painel" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-      <Card title="Filtros" display="default">
+      {tab === "dashboard" ? (
+        <section
+          role="tabpanel"
+          id="panel-dashboard"
+          className={styles.tabPanel}
+        >
+          <div className={styles.dashboardToolbar}>
+            <p>Indicadores do período</p>
+            <fieldset className={styles.dateGroup}>
+              <legend>Data de abertura</legend>
+              <Input
+                label="De"
+                type="date"
+                value={dashboardRange.openedFrom}
+                error={
+                  invalidDashboardRange
+                    ? "A data inicial deve anteceder a data final."
+                    : undefined
+                }
+                onChange={(event) =>
+                  setDashboardRange((range) => ({
+                    ...range,
+                    openedFrom: event.target.value,
+                  }))
+                }
+              />
+              <Input
+                label="Até"
+                type="date"
+                value={dashboardRange.openedTo}
+                error={
+                  invalidDashboardRange
+                    ? "A data final deve suceder a data inicial."
+                    : undefined
+                }
+                onChange={(event) =>
+                  setDashboardRange((range) => ({
+                    ...range,
+                    openedTo: event.target.value,
+                  }))
+                }
+              />
+            </fieldset>
+          </div>
+          {invalidDashboardRange ? (
+            <PageState
+              type="error"
+              title="Corrija o intervalo de abertura para atualizar o painel."
+            />
+          ) : dashboardStatsQuery.isLoading ? (
+            <PageState type="loading" title="Carregando indicadores" />
+          ) : dashboardStatsQuery.isError ? (
+            <PageState
+              type="error"
+              title="Não foi possível calcular os indicadores"
+              action={{
+                label: "Tentar novamente",
+                onClick: () => void dashboardStatsQuery.refetch(),
+              }}
+            />
+          ) : (
+            <>
+              <section
+                className={styles.metrics}
+                aria-label="Indicadores de chamados"
+              >
+                <Card title="Total" display="default">
+                  <strong>{dashboardStatsQuery.data?.data.total ?? "—"}</strong>
+                </Card>
+                <Card title="Abertos" display="default">
+                  <strong>{dashboardTotals?.OPEN ?? "—"}</strong>
+                </Card>
+                <Card title="Em andamento" display="default">
+                  <strong>{dashboardTotals?.IN_PROGRESS ?? "—"}</strong>
+                </Card>
+                <Card title="Concluídos" display="default">
+                  <strong>{dashboardTotals?.CLOSED ?? "—"}</strong>
+                </Card>
+              </section>
+              {catalogsQuery.isError || reasonsQuery.isError ? (
+                <PageState
+                  type="error"
+                  title="Não foi possível carregar todos os filtros"
+                  action={{
+                    label: "Tentar novamente",
+                    onClick: () => {
+                      void catalogsQuery.refetch();
+                      void reasonsQuery.refetch();
+                    },
+                  }}
+                />
+              ) : null}
+              <section
+                className={styles.breakdowns}
+                aria-label="Distribuição dos chamados"
+              >
+                <Card title="Por provedor" display="default">
+                  <DistributionList
+                    items={dashboardStatsQuery.data?.data.byProvider ?? []}
+                  />
+                </Card>
+                <Card title="Por cliente" display="default">
+                  <DistributionList
+                    items={dashboardStatsQuery.data?.data.byCompany ?? []}
+                  />
+                </Card>
+                <Card title="Por motivo" display="default">
+                  <DistributionList
+                    items={dashboardStatsQuery.data?.data.byReason ?? []}
+                  />
+                </Card>
+              </section>
+              {dashboardStatsQuery.data?.data.total === 0 ? (
+                <PageState
+                  type="empty"
+                  title="Nenhum chamado no período selecionado"
+                />
+              ) : null}
+            </>
+          )}
+        </section>
+      ) : (
+        <section role="tabpanel" id="panel-list" className={styles.tabPanel}>
+          <div className={styles.searchBar}>
+            <p className={styles.muted}>
+              {search
+                ? `Busca aplicada: “${search}”`
+                : "Consulte e filtre os chamados registrados."}
+            </p>
+            <Button
+              variant="outline"
+              text={
+                <>
+                  <FunnelSimple size={18} /> Filtros
+                  {filterCount(filters, search)
+                    ? ` (${filterCount(filters, search)})`
+                    : ""}
+                </>
+              }
+              onClick={() => {
+                setDraftFilters(filters);
+                setSearchDraft(search);
+                setFiltersOpen(true);
+              }}
+            />
+          </div>
+
+          <section
+            className={styles.metrics}
+            aria-label="Indicadores dos filtros aplicados"
+          >
+            <Card title="Total" display="default">
+              <strong>{statsQuery.data?.data.total ?? "—"}</strong>
+            </Card>
+            <Card title="Abertos" display="default">
+              <strong>{totals?.OPEN ?? "—"}</strong>
+            </Card>
+            <Card title="Em andamento" display="default">
+              <strong>{totals?.IN_PROGRESS ?? "—"}</strong>
+            </Card>
+            <Card title="Concluídos" display="default">
+              <strong>{totals?.CLOSED ?? "—"}</strong>
+            </Card>
+          </section>
+          {statsQuery.isLoading ? (
+            <PageState type="loading" title="Atualizando indicadores" />
+          ) : null}
+          {statsQuery.isError ? (
+            <PageState
+              type="error"
+              title="Não foi possível calcular os indicadores"
+              action={{
+                label: "Tentar novamente",
+                onClick: () => void statsQuery.refetch(),
+              }}
+            />
+          ) : null}
+
+          {ticketsQuery.isError ? (
+            <PageState
+              type="error"
+              title="Não foi possível carregar chamados"
+              action={{
+                label: "Tentar novamente",
+                onClick: () => void ticketsQuery.refetch(),
+              }}
+            />
+          ) : (
+            <Card title="Chamados" display="default">
+              <DataTable<Ticket>
+                columns={tableColumns}
+                data={items}
+                getRowKey={(ticket) => ticket.id}
+                isLoading={ticketsQuery.isLoading}
+                pagination={false}
+                emptyMessage="Nenhum chamado encontrado para os filtros aplicados."
+                onRowClick={(ticket) => router.push(`/tickets/${ticket.id}`)}
+                sortKey={filters.sortBy ?? "openedAt"}
+                sortDirection={filters.sortDirection ?? "asc"}
+                onSortChange={(key, direction) => {
+                  if (
+                    [
+                      "openedAt",
+                      "closedAt",
+                      "name",
+                      "number",
+                      "status",
+                      "createdAt",
+                      "company",
+                      "unit",
+                      "provider",
+                      "reason",
+                    ].includes(key)
+                  ) {
+                    setPage(1);
+                    setFilters((current) => ({
+                      ...current,
+                      sortBy: key as TicketQuery["sortBy"],
+                      sortDirection: direction,
+                    }));
+                  }
+                }}
+              />
+              <div className={styles.pager}>
+                <span>
+                  Página {page} de {ticketsQuery.data?.data.totalPages ?? 0} ·{" "}
+                  {ticketsQuery.data?.data.total ?? 0} chamados
+                </span>
+                <div>
+                  <Button
+                    variant="outline"
+                    text="Anterior"
+                    disabled={page <= 1}
+                    onClick={() => setPage((value) => Math.max(1, value - 1))}
+                  />
+                  <Button
+                    variant="outline"
+                    text="Próxima"
+                    disabled={page >= (ticketsQuery.data?.data.totalPages ?? 0)}
+                    onClick={() => setPage((value) => value + 1)}
+                  />
+                </div>
+              </div>
+            </Card>
+          )}
+        </section>
+      )}
+
+      <Drawer
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filtrar chamados"
+        description="Os filtros só serão aplicados após confirmar."
+        footer={
+          <div className={styles.dialogActions}>
+            <Button
+              variant="outline"
+              text="Limpar filtros"
+              onClick={() => {
+                const clean: TicketQuery = {
+                  sortBy: filters.sortBy ?? "openedAt",
+                  sortDirection: filters.sortDirection ?? "asc",
+                };
+                setDraftFilters(clean);
+                setFilters(clean);
+                setSearch("");
+                setSearchDraft("");
+                setPage(1);
+              }}
+            />
+            <Button
+              variant="outline"
+              text="Cancelar"
+              onClick={() => setFiltersOpen(false)}
+            />
+            <Button
+              text="Aplicar filtros"
+              disabled={invalidFilterRanges}
+              onClick={() => {
+                setFilters(draftFilters);
+                setSearch(searchDraft.trim());
+                setPage(1);
+                setFiltersOpen(false);
+              }}
+            />
+          </div>
+        }
+      >
         <div className={styles.filters}>
           <Input
-            label="Buscar"
-            value={search}
-            onChange={(event) => {
-              setPage(1);
-              setSearch(event.target.value);
-            }}
-            placeholder="Nome, descrição, cliente ou provedor"
+            label="Buscar por nome ou descrição"
+            value={searchDraft}
+            placeholder="Digite um termo de busca"
+            onChange={(event) => setSearchDraft(event.target.value)}
           />
           <Select
             label="Cliente"
-            value={filters.companyId ?? ""}
+            value={draftFilters.companyId ?? ""}
             options={companies.map((item) => ({
               value: item.id,
               label: item.tradeName,
             }))}
             placeholder="Todos"
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
+            onChange={(event) =>
+              setDraftFilters((current) => ({
                 ...current,
                 companyId: event.target.value || undefined,
                 unitId: undefined,
-              }));
-            }}
+              }))
+            }
           />
           <Select
             label="Unidade"
-            value={filters.unitId ?? ""}
+            value={draftFilters.unitId ?? ""}
             options={units.map((item) => ({
               value: item.id,
               label: item.name,
             }))}
-            placeholder={filters.companyId ? "Todas" : "Selecione cliente"}
-            disabled={!filters.companyId}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
+            placeholder={draftFilters.companyId ? "Todas" : "Selecione cliente"}
+            disabled={!draftFilters.companyId}
+            onChange={(event) =>
+              setDraftFilters((current) => ({
                 ...current,
                 unitId: event.target.value || undefined,
-              }));
-            }}
+              }))
+            }
           />
           <Select
             label="Provedor"
-            value={filters.providerId ?? ""}
+            value={draftFilters.providerId ?? ""}
             options={providers.map((item) => ({
               value: item.id,
               label: item.name,
             }))}
             placeholder="Todos"
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
+            onChange={(event) =>
+              setDraftFilters((current) => ({
                 ...current,
                 providerId: event.target.value || undefined,
-              }));
-            }}
+              }))
+            }
           />
           <Select
             label="Motivo"
-            value={filters.reasonId ?? ""}
+            value={draftFilters.reasonId ?? ""}
             options={reasons
               .filter((item) => item.isActive)
               .map((item) => ({ value: item.id, label: item.name }))}
             placeholder="Todos"
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
+            onChange={(event) =>
+              setDraftFilters((current) => ({
                 ...current,
                 reasonId: event.target.value || undefined,
-              }));
-            }}
+              }))
+            }
           />
           <Select
             label="Status"
-            value={filters.status ?? ""}
+            value={draftFilters.status ?? ""}
             options={statusOptions}
             placeholder="Todos"
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
+            onChange={(event) =>
+              setDraftFilters((current) => ({
                 ...current,
                 status: (event.target.value || undefined) as
                   | TicketStatus
                   | undefined,
-              }));
-            }}
+              }))
+            }
           />
-          <Select
-            label="Ordenar por"
-            value={filters.sortBy ?? "openedAt"}
-            options={[
-              { value: "openedAt", label: "Data de abertura" },
-              { value: "closedAt", label: "Data de conclusão" },
-              { value: "name", label: "Nome" },
-              { value: "status", label: "Status" },
-              { value: "createdAt", label: "Criação" },
-            ]}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
-                ...current,
-                sortBy: event.target.value as TicketQuery["sortBy"],
-              }));
-            }}
-          />
-          <Select
-            label="Direção"
-            value={filters.sortDirection ?? "desc"}
-            options={[
-              { value: "desc", label: "Decrescente" },
-              { value: "asc", label: "Crescente" },
-            ]}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
-                ...current,
-                sortDirection: event.target.value as "asc" | "desc",
-              }));
-            }}
-          />
-          <Input
-            label="Abertura desde"
-            type="date"
-            value={filters.openedFrom ?? ""}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
-                ...current,
-                openedFrom: event.target.value || undefined,
-              }));
-            }}
-          />
-          <Input
-            label="Abertura até"
-            type="date"
-            value={filters.openedTo ?? ""}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
-                ...current,
-                openedTo: event.target.value || undefined,
-              }));
-            }}
-          />
-          <Input
-            label="Conclusão desde"
-            type="date"
-            value={filters.closedFrom ?? ""}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
-                ...current,
-                closedFrom: event.target.value || undefined,
-              }));
-            }}
-          />
-          <Input
-            label="Conclusão até"
-            type="date"
-            value={filters.closedTo ?? ""}
-            onChange={(event) => {
-              setPage(1);
-              setFilters((current) => ({
-                ...current,
-                closedTo: event.target.value || undefined,
-              }));
-            }}
-          />
-          <Button
-            variant="outline"
-            text="Limpar filtros"
-            onClick={() => {
-              setFilters({});
-              setSearch("");
-              setPage(1);
-            }}
-          />
-        </div>
-      </Card>
-
-      {ticketsQuery.isError ? (
-        <PageState
-          type="error"
-          title="Não foi possível carregar chamados"
-          action={{
-            label: "Tentar novamente",
-            onClick: () => void ticketsQuery.refetch(),
-          }}
-        />
-      ) : (
-        <Card title="Chamados" display="default">
-          <DataTable<Ticket>
-            columns={tableColumns}
-            data={items}
-            getRowKey={(ticket) => ticket.id}
-            isLoading={ticketsQuery.isLoading}
-            pagination={false}
-            emptyMessage="Nenhum chamado encontrado para os filtros aplicados."
-            onRowClick={(ticket) => router.push(`/tickets/${ticket.id}`)}
-            sortKey={filters.sortBy ?? "openedAt"}
-            sortDirection={filters.sortDirection ?? "desc"}
-            onSortChange={(key, direction) => {
-              if (
-                [
-                  "openedAt",
-                  "closedAt",
-                  "name",
-                  "status",
-                  "createdAt",
-                  "company",
-                  "unit",
-                  "provider",
-                  "reason",
-                ].includes(key)
-              ) {
-                setPage(1);
-                setFilters((current) => ({
-                  ...current,
-                  sortBy: key as TicketQuery["sortBy"],
-                  sortDirection: direction,
-                }));
+          <fieldset className={styles.dateGroup}>
+            <legend>Período de abertura</legend>
+            <Input
+              label="De"
+              type="date"
+              value={draftFilters.openedFrom ?? ""}
+              error={
+                draftFilters.openedFrom &&
+                draftFilters.openedTo &&
+                draftFilters.openedFrom > draftFilters.openedTo
+                  ? "Data inicial posterior à final."
+                  : undefined
               }
-            }}
-          />
-          <div className={styles.pager}>
-            <span>
-              Página {page} de {ticketsQuery.data?.data.totalPages ?? 0} ·{" "}
-              {ticketsQuery.data?.data.total ?? 0} chamados
-            </span>
-            <div>
-              <Button
-                variant="outline"
-                text="Anterior"
-                disabled={page <= 1}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
-              />
-              <Button
-                variant="outline"
-                text="Próxima"
-                disabled={page >= (ticketsQuery.data?.data.totalPages ?? 0)}
-                onClick={() => setPage((value) => value + 1)}
-              />
-            </div>
-          </div>
-        </Card>
-      )}
+              onChange={(event) =>
+                setDraftFilters((current) => ({
+                  ...current,
+                  openedFrom: event.target.value || undefined,
+                }))
+              }
+            />
+            <Input
+              label="Até"
+              type="date"
+              value={draftFilters.openedTo ?? ""}
+              error={
+                draftFilters.openedFrom &&
+                draftFilters.openedTo &&
+                draftFilters.openedFrom > draftFilters.openedTo
+                  ? "Data final anterior à inicial."
+                  : undefined
+              }
+              onChange={(event) =>
+                setDraftFilters((current) => ({
+                  ...current,
+                  openedTo: event.target.value || undefined,
+                }))
+              }
+            />
+          </fieldset>
+          <fieldset className={styles.dateGroup}>
+            <legend>Período de conclusão</legend>
+            <Input
+              label="De"
+              type="date"
+              value={draftFilters.closedFrom ?? ""}
+              error={
+                draftFilters.closedFrom &&
+                draftFilters.closedTo &&
+                draftFilters.closedFrom > draftFilters.closedTo
+                  ? "Data inicial posterior à final."
+                  : undefined
+              }
+              onChange={(event) =>
+                setDraftFilters((current) => ({
+                  ...current,
+                  closedFrom: event.target.value || undefined,
+                }))
+              }
+            />
+            <Input
+              label="Até"
+              type="date"
+              value={draftFilters.closedTo ?? ""}
+              error={
+                draftFilters.closedFrom &&
+                draftFilters.closedTo &&
+                draftFilters.closedFrom > draftFilters.closedTo
+                  ? "Data final anterior à inicial."
+                  : undefined
+              }
+              onChange={(event) =>
+                setDraftFilters((current) => ({
+                  ...current,
+                  closedTo: event.target.value || undefined,
+                }))
+              }
+            />
+          </fieldset>
+        </div>
+      </Drawer>
 
       {importOpen ? (
         <div className={styles.overlay} role="presentation">
@@ -684,7 +906,8 @@ export default function TicketsPage() {
                 <h2 id="import-title">Importar chamados</h2>
                 <p>
                   CSV/XLSX, máximo 5 MB e 500 linhas. Não criamos cadastros
-                  relacionados automaticamente.
+                  relacionados automaticamente. O número do chamado é gerado
+                  pela plataforma e não é importado do arquivo.
                 </p>
               </div>
               <button
@@ -776,15 +999,22 @@ export default function TicketsPage() {
                         label: header,
                       }))}
                       placeholder="Não mapeada"
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        setMappingChanged(true);
                         setMapping((current) => ({
                           ...current,
                           [key]: event.target.value || undefined,
-                        }))
-                      }
+                        }));
+                      }}
                     />
                   ))}
                 </div>
+                {mappingChanged ? (
+                  <p className={styles.invalidLine} role="status">
+                    O mapeamento foi alterado. Valide a prévia novamente antes
+                    de importar.
+                  </p>
+                ) : null}
                 {preview.rows.slice(0, 10).map((row) => (
                   <div
                     key={row.line}
@@ -833,6 +1063,7 @@ export default function TicketsPage() {
                   }
                   disabled={
                     importMutation.isPending ||
+                    mappingChanged ||
                     preview.validRows === 0 ||
                     preview.possibleDuplicates > 0 ||
                     (preview.invalidRows > 0 && !validRowsOnly)
@@ -850,85 +1081,6 @@ export default function TicketsPage() {
                   onClick={() => previewMutation.mutate()}
                 />
               )}
-            </div>
-          </section>
-        </div>
-      ) : null}
-
-      {reasonOpen ? (
-        <div className={styles.overlay} role="presentation">
-          <section
-            className={styles.dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reasons-title"
-          >
-            <div className={styles.dialogHeader}>
-              <div>
-                <h2 id="reasons-title">Motivos configuráveis</h2>
-                <p>
-                  Cadastre somente motivos aprovados pela operação. Não há lista
-                  pré-definida.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar motivos"
-                onClick={() => setReasonOpen(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className={styles.reasonForm}>
-              <Input
-                label="Nome do motivo"
-                required
-                value={reasonName}
-                onChange={(event) => setReasonName(event.target.value)}
-                maxLength={120}
-              />
-              <Input
-                label="Descrição (opcional)"
-                value={reasonDescription}
-                onChange={(event) => setReasonDescription(event.target.value)}
-                maxLength={500}
-              />
-              <Button
-                text="Cadastrar motivo"
-                disabled={!reasonName.trim() || createReasonMutation.isPending}
-                onClick={() => createReasonMutation.mutate()}
-              />
-            </div>
-            <div className={styles.reasonList}>
-              {reasons.map((reason) => (
-                <div key={reason.id}>
-                  <span>
-                    {reason.name}
-                    {reason.isActive ? "" : " (inativo)"}
-                  </span>
-                  {reason.isActive ? (
-                    <Button
-                      variant="outline"
-                      text="Desativar"
-                      onClick={async () => {
-                        try {
-                          await ticketsApi.updateReason(reason.id, {
-                            isActive: false,
-                          });
-                          toast.success("Motivo desativado.");
-                          await refresh();
-                        } catch (error) {
-                          toast.error(
-                            error instanceof Error
-                              ? error.message
-                              : "Não foi possível desativar o motivo.",
-                          );
-                        }
-                      }}
-                    />
-                  ) : null}
-                </div>
-              ))}
             </div>
           </section>
         </div>

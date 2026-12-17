@@ -5,17 +5,30 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
-import Input from "@/components/ui/Input/Input";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
-import Select from "@/components/ui/Select/Select";
-import Textarea from "@/components/ui/Textarea/Textarea";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
+import TicketFormFields, {
+  localDateTimeToIso,
+  type TicketFormValues,
+} from "@/components/tickets/TicketFormFields";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { ticketsApi } from "@/services/api/tickets/tickets.api";
+import type { TicketStatus } from "@/services/api/tickets/tickets.types";
 import styles from "../page.module.css";
+
+const statusOptions: { value: TicketStatus; label: string }[] = [
+  { value: "OPEN", label: "Aberto" },
+  { value: "IN_PROGRESS", label: "Em andamento" },
+  { value: "CLOSED", label: "Concluído" },
+];
+
+function currentLocalDateTime() {
+  const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000);
+  return now.toISOString().slice(0, 16);
+}
 
 export default function NewTicketPage() {
   const router = useRouter();
@@ -23,6 +36,8 @@ export default function NewTicketPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
   const canCreate = hasPermission(PERMISSIONS.TICKETS_CREATE);
+  const canSetInProgress = hasPermission(PERMISSIONS.TICKETS_CHANGE_STATUS);
+  const canSetClosed = hasPermission(PERMISSIONS.TICKETS_CLOSE);
   const catalogs = useQuery({
     queryKey: ["tickets-catalogs"],
     queryFn: () => ticketsApi.catalogs(),
@@ -33,33 +48,60 @@ export default function NewTicketPage() {
     queryFn: () => ticketsApi.reasons(),
     enabled: canCreate,
   });
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [companyId, setCompanyId] = useState("");
-  const [unitId, setUnitId] = useState("");
-  const [providerId, setProviderId] = useState("");
-  const [reasonId, setReasonId] = useState("");
-  const [assignedToId, setAssignedToId] = useState("");
+  const [values, setValues] = useState<TicketFormValues>(() => ({
+    name: "",
+    description: "",
+    companyId: "",
+    unitId: "",
+    providerId: "",
+    reasonId: "",
+    assignedToId: "",
+    status: "OPEN",
+    openedAt: currentLocalDateTime(),
+    closedAt: "",
+  }));
   const units = useQuery({
-    queryKey: ["ticket-units", companyId],
-    queryFn: () => ticketsApi.units(companyId),
-    enabled: canCreate && Boolean(companyId),
+    queryKey: ["ticket-units", values.companyId],
+    queryFn: () => ticketsApi.units(values.companyId),
+    enabled: canCreate && Boolean(values.companyId),
   });
+  const allowedStatuses = statusOptions.filter((option) =>
+    option.value === "OPEN"
+      ? true
+      : option.value === "IN_PROGRESS"
+        ? canSetInProgress
+        : canSetClosed,
+  );
+  const dateError =
+    values.status === "CLOSED" &&
+    values.closedAt &&
+    values.closedAt < values.openedAt
+      ? "A conclusão não pode ser anterior à abertura."
+      : undefined;
   const mutation = useMutation({
     mutationFn: () =>
       ticketsApi.create({
-        name: name.trim(),
-        description: description.trim(),
-        companyId,
-        unitId: unitId || null,
-        providerId,
-        reasonId,
-        assignedToId: assignedToId || null,
+        ...(values.name.trim() ? { name: values.name.trim() } : {}),
+        ...(values.description.trim()
+          ? { description: values.description.trim() }
+          : {}),
+        companyId: values.companyId,
+        unitId: values.unitId || null,
+        providerId: values.providerId,
+        reasonId: values.reasonId,
+        assignedToId: values.assignedToId || null,
+        status: values.status,
+        openedAt: localDateTimeToIso(values.openedAt),
+        ...(values.status === "CLOSED"
+          ? { closedAt: localDateTimeToIso(values.closedAt) }
+          : {}),
       }),
     onSuccess: async (response) => {
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
       await queryClient.invalidateQueries({ queryKey: ["tickets-stats"] });
-      toast.success("Chamado criado.");
+      toast.success(
+        `Chamado ${response.data.number} criado: ${response.data.name}.`,
+      );
       router.replace(`/tickets/${response.data.id}`);
     },
     onError: (error) =>
@@ -81,7 +123,7 @@ export default function NewTicketPage() {
         <PageState type="loading" title="Carregando cadastros do chamado" />
       </PageContainer>
     );
-  if (catalogs.isError || reasons.isError)
+  if (catalogs.isError || reasons.isError || !catalogs.data || !reasons.data)
     return (
       <PageContainer>
         <PageState
@@ -97,93 +139,38 @@ export default function NewTicketPage() {
         />
       </PageContainer>
     );
+  const catalogsData = catalogs.data.data;
+  const validStatus = allowedStatuses.some(
+    (option) => option.value === values.status,
+  );
   const ready =
-    name.trim().length > 0 &&
-    description.trim().length > 0 &&
-    companyId &&
-    providerId &&
-    reasonId;
+    values.companyId &&
+    values.providerId &&
+    values.reasonId &&
+    values.openedAt &&
+    validStatus &&
+    !dateError;
+
   return (
     <PageContainer>
       <PageHeader
         title="Novo chamado"
-        description="Registre o problema ou solicitação com os vínculos existentes."
+        description="Registre a ocorrência, seus vínculos e o período de atendimento."
       />
       <Card title="Dados do chamado" display="default">
-        <div className={styles.filters}>
-          <Input
-            label="Nome"
-            required
-            maxLength={255}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <Select
-            label="Cliente"
-            required
-            value={companyId}
-            options={(catalogs.data?.data.companies ?? []).map((company) => ({
-              value: company.id,
-              label: company.tradeName,
-            }))}
-            onChange={(event) => {
-              setCompanyId(event.target.value);
-              setUnitId("");
-            }}
-          />
-          <Select
-            label="Unidade (opcional)"
-            value={unitId}
-            disabled={!companyId || units.isLoading}
-            placeholder={
-              companyId ? "Nenhuma unidade" : "Selecione o cliente primeiro"
-            }
-            options={(units.data?.data ?? []).map((unit) => ({
-              value: unit.id,
-              label: unit.name,
-            }))}
-            onChange={(event) => setUnitId(event.target.value)}
-          />
-          <Select
-            label="Provedor"
-            required
-            value={providerId}
-            options={(catalogs.data?.data.providers ?? []).map((provider) => ({
-              value: provider.id,
-              label: provider.name,
-            }))}
-            onChange={(event) => setProviderId(event.target.value)}
-          />
-          <Select
-            label="Motivo"
-            required
-            value={reasonId}
-            options={(reasons.data?.data ?? []).map((reason) => ({
-              value: reason.id,
-              label: reason.name,
-            }))}
-            onChange={(event) => setReasonId(event.target.value)}
-          />
-          <Select
-            label="Responsável (opcional)"
-            value={assignedToId}
-            options={(catalogs.data?.data.users ?? []).map((user) => ({
-              value: user.id,
-              label: user.name?.trim() || user.email,
-            }))}
-            placeholder="Sem responsável"
-            onChange={(event) => setAssignedToId(event.target.value)}
-          />
-        </div>
-        <div className={styles.reasonForm}>
-          <Textarea
-            label="Descrição"
-            required
-            maxLength={10000}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
+        <TicketFormFields
+          values={values}
+          onChange={(field, value) =>
+            setValues((current) => ({ ...current, [field]: value }))
+          }
+          catalogs={catalogsData}
+          reasons={reasons.data.data}
+          units={units.data?.data ?? []}
+          unitsLoading={units.isLoading}
+          showStatus
+          statusOptions={allowedStatuses}
+          dateError={dateError}
+        />
         <div className={styles.dialogActions}>
           <Button
             variant="outline"

@@ -15,8 +15,9 @@ export interface TicketCatalogs {
 }
 export interface Ticket {
   id: string;
+  number: number;
   name: string;
-  description: string;
+  description: string | null;
   companyId: string;
   unitId: string | null;
   providerId: string;
@@ -80,6 +81,7 @@ export interface TicketQuery {
     | "openedAt"
     | "closedAt"
     | "name"
+    | "number"
     | "status"
     | "createdAt"
     | "company"
@@ -89,13 +91,16 @@ export interface TicketQuery {
   sortDirection?: "asc" | "desc";
 }
 export interface TicketWrite {
-  name: string;
-  description: string;
+  name?: string;
+  description?: string;
   companyId: string;
   unitId: string | null;
   providerId: string;
   reasonId: string;
   assignedToId?: string | null;
+  status?: TicketStatus;
+  openedAt?: string;
+  closedAt?: string | null;
 }
 export interface TicketStats {
   total: number;

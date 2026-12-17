@@ -65,10 +65,11 @@ export const ticketsApi = {
     apiClient.patch<ApiSuccess<Ticket>>(`/tickets/${id}`, data),
   start: (id: string, reason?: string) =>
     apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/start`, { reason }),
-  close: (id: string, reason?: string) =>
-    apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/close`, { reason }),
+  close: (id: string, input?: { reason?: string; closedAt?: string }) =>
+    apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/close`, input ?? {}),
   reopen: (id: string, reason?: string) =>
     apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/reopen`, { reason }),
+  delete: (id: string) => apiClient.delete<ApiSuccess<null>>(`/tickets/${id}`),
   events: (id: string, page = 1, pageSize = 25) =>
     apiClient.get<ApiSuccess<TicketEventsPage>>(
       `/tickets/${id}/events${queryString({ page, pageSize })}`,

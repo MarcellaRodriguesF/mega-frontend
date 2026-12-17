@@ -47,7 +47,7 @@
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--spacing-3);
 }
 
@@ -55,6 +55,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--spacing-1);
 }
 
@@ -62,6 +63,17 @@
 .progressLabel span {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+}
+
+.fact small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.lateDeadline {
+  color: var(--color-error);
+  font-weight: var(--font-weight-medium);
 }
 
 .fact strong {

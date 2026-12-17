@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button/Button";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
@@ -14,6 +14,7 @@ import ImplementationFilters from "@/features/implementations/components/Impleme
 import ImplementationList from "@/features/implementations/components/ImplementationList/ImplementationList";
 import { ImplementationStatus } from "@/constants/enums/implementations/implementation-status.enum";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
+import type { ImplementationDeadlineFilter } from "@/services/api/implementations/implementations.types";
 
 export default function ImplementationsPage() {
   const { hasPermission } = useAuth();
@@ -22,6 +23,8 @@ export default function ImplementationsPage() {
   const [companyId, setCompanyId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [status, setStatus] = useState<"" | ImplementationStatus>("");
+  const [responsibleId, setResponsibleId] = useState("");
+  const [deadline, setDeadline] = useState<"" | ImplementationDeadlineFilter>("");
   const canAccess = hasPermission(PERMISSIONS.IMPLEMENTATIONS);
 
   const unitsQuery = useQuery({
@@ -30,8 +33,14 @@ export default function ImplementationsPage() {
     enabled: canAccess,
   });
 
+  const responsiblesQuery = useQuery({
+    queryKey: ["implementation-responsibles"],
+    queryFn: () => implementationsApi.listResponsibles(),
+    enabled: canAccess,
+  });
+
   const implementationsQuery = useQuery({
-    queryKey: ["implementations", { page, companyId, unitId, status }],
+    queryKey: ["implementations", { page, companyId, unitId, status, responsibleId, deadline }],
     queryFn: () =>
       implementationsApi.findAll({
         page,
@@ -39,9 +48,19 @@ export default function ImplementationsPage() {
         companyId: companyId || undefined,
         unitId: unitId || undefined,
         status: status || undefined,
+        responsibleId: responsibleId || undefined,
+        deadline: deadline || undefined,
+        // As atividades da página vêm na mesma resposta: expandir uma linha não gera nova requisição.
+        includeActivities: true,
       }),
     enabled: canAccess,
+    placeholderData: keepPreviousData,
   });
+
+  const responsibles = (responsiblesQuery.data?.data ?? []).map((responsible) => ({
+    id: responsible.id,
+    label: responsible.name,
+  }));
 
   const units = useMemo(
     () => unitsQuery.data?.data ?? [],
@@ -98,8 +117,11 @@ export default function ImplementationsPage() {
         companyId={companyId}
         unitId={unitId}
         status={status}
+        responsibleId={responsibleId}
+        deadline={deadline}
         companies={companies}
         units={visibleUnits}
+        responsibles={responsibles}
         onCompanyChange={changeCompany}
         onUnitChange={(value) => {
           setUnitId(value);
@@ -107,6 +129,14 @@ export default function ImplementationsPage() {
         }}
         onStatusChange={(value) => {
           setStatus(value as "" | ImplementationStatus);
+          setPage(1);
+        }}
+        onResponsibleChange={(value) => {
+          setResponsibleId(value);
+          setPage(1);
+        }}
+        onDeadlineChange={(value) => {
+          setDeadline(value as "" | ImplementationDeadlineFilter);
           setPage(1);
         }}
       />

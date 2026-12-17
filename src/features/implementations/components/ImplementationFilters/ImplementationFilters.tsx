@@ -6,7 +6,17 @@ import {
   ImplementationStatusLabel,
 } from "@/constants/enums/implementations/implementation-status.enum";
 
+import type { ImplementationDeadlineFilter } from "@/services/api/implementations/implementations.types";
+
 import styles from "./ImplementationFilters.module.css";
+
+/** Prazo é medido só em implantações em andamento, pela previsão operacional atual. */
+export const DEADLINE_FILTER_OPTIONS: { value: ImplementationDeadlineFilter; label: string }[] = [
+  { value: "OVERDUE", label: "Atrasadas" },
+  { value: "ON_TIME", label: "No prazo" },
+  { value: "NO_FORECAST", label: "Em andamento sem previsão" },
+  { value: "COMPLETED", label: "Concluídas" },
+];
 
 interface Option {
   id: string;
@@ -17,22 +27,32 @@ interface ImplementationFiltersProps {
   companyId: string;
   unitId: string;
   status: string;
+  responsibleId: string;
+  deadline: string;
   companies: Option[];
   units: Option[];
+  responsibles: Option[];
   onCompanyChange: (value: string) => void;
   onUnitChange: (value: string) => void;
   onStatusChange: (value: string) => void;
+  onResponsibleChange: (value: string) => void;
+  onDeadlineChange: (value: string) => void;
 }
 
 export default function ImplementationFilters({
   companyId,
   unitId,
   status,
+  responsibleId,
+  deadline,
   companies,
   units,
+  responsibles,
   onCompanyChange,
   onUnitChange,
   onStatusChange,
+  onResponsibleChange,
+  onDeadlineChange,
 }: ImplementationFiltersProps) {
   const companyValue = companyId || "all";
   const unitValue = unitId || "all";
@@ -80,6 +100,31 @@ export default function ImplementationFilters({
         ]}
         onChange={(event) =>
           onStatusChange(event.target.value === "all" ? "" : event.target.value)
+        }
+      />
+      <Select
+        label="Responsável geral"
+        value={responsibleId || "all"}
+        options={[
+          { value: "all", label: "Todos os responsáveis" },
+          ...responsibles.map((responsible) => ({
+            value: responsible.id,
+            label: responsible.label,
+          })),
+        ]}
+        onChange={(event) =>
+          onResponsibleChange(event.target.value === "all" ? "" : event.target.value)
+        }
+      />
+      <Select
+        label="Situação do prazo"
+        value={deadline || "all"}
+        options={[
+          { value: "all", label: "Qualquer situação" },
+          ...DEADLINE_FILTER_OPTIONS,
+        ]}
+        onChange={(event) =>
+          onDeadlineChange(event.target.value === "all" ? "" : event.target.value)
         }
       />
     </div>

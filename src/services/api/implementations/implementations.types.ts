@@ -109,6 +109,38 @@ export interface ImplementationSummary {
   stageCount: number;
   activityCount: number;
   completedActivityCount: number;
+  responsible: { id: string; name: string } | null;
+  responsibleAssignedAt: string | null;
+  receivedAt: string | null;
+  originalExpectedCompletionAt: string | null;
+  currentExpectedCompletionAt: string | null;
+  deadlineStatus: ImplementationDeadlineStatus;
+  daysOverdue: number | null;
+  /** Presente somente quando a listagem é pedida com includeActivities. */
+  activities?: ImplementationSummaryActivity[];
+}
+
+/** Situação do prazo calculada pelo backend (mesma regra do painel). */
+export type ImplementationDeadlineStatus =
+  | "OVERDUE"
+  | "ON_TIME"
+  | "NO_FORECAST"
+  | "AWAITING_HANDOFF"
+  | "COMPLETED"
+  | "CANCELLED";
+
+/** Valores aceitos pelo filtro de prazo da listagem e do painel. */
+export type ImplementationDeadlineFilter = "OVERDUE" | "ON_TIME" | "NO_FORECAST" | "COMPLETED";
+
+export interface ImplementationSummaryActivity {
+  id: string;
+  name: string;
+  status: ImplementationWorkStatus;
+  stageName: string | null;
+  plannedStartAt: string | null;
+  plannedEndAt: string | null;
+  completedAt: string | null;
+  assignments: { userName: string; role: "EXECUTOR" | "SUPERVISOR" }[];
 }
 
 export interface ImplementationPage {
@@ -282,6 +314,9 @@ export interface ListImplementationsQuery {
   unitId?: string;
   companyId?: string;
   status?: ImplementationStatus | "";
+  responsibleId?: string;
+  deadline?: ImplementationDeadlineFilter | "";
+  includeActivities?: boolean;
 }
 
 export type ImplementationResponse = ApiSuccess<ImplementationDetail>;

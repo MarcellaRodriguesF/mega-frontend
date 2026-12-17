@@ -14,6 +14,10 @@ import {
   ImplementationStatusLabel,
 } from "@/constants/enums/implementations/implementation-status.enum";
 import {
+  ImplementationDeadlineColor,
+  ImplementationDeadlineLabel,
+} from "@/constants/enums/implementations/implementation-deadline-status.enum";
+import {
   ImplementationWorkStatusColor,
   ImplementationWorkStatusLabel,
 } from "@/constants/enums/implementations/implementation-work-status.enum";
@@ -23,6 +27,7 @@ import { implementationsApi } from "@/services/api/implementations/implementatio
 import type {
   ImplementationDetail,
   ImplementationSummary,
+  ImplementationSummaryActivity,
 } from "@/services/api/implementations/implementations.types";
 
 import styles from "./ImplementationList.module.css";
@@ -42,6 +47,36 @@ function formatDate(value: string | null | undefined) {
   return Number.isNaN(date.getTime())
     ? "—"
     : new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(date);
+}
+
+/** Colunas DATE (previsões e prazos) chegam como meia-noite UTC: formatar sem deslocar o dia. */
+function formatDay(value: string | null | undefined) {
+  if (!value) return null;
+  const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime())
+    ? null
+    : new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" }).format(date);
+}
+
+function responsibleHint(item: ImplementationSummary) {
+  switch (item.status) {
+    case "WAITING_ASSIGNMENT":
+      return "Aguardando atribuição";
+    case "WAITING_RECEIPT":
+      return item.responsibleAssignedAt
+        ? `Aguardando recebimento desde ${formatDate(item.responsibleAssignedAt)}`
+        : "Aguardando recebimento";
+    default:
+      return item.receivedAt ? `Recebido em ${formatDate(item.receivedAt)}` : null;
+  }
+}
+
+function forecastHint(item: ImplementationSummary) {
+  const original = formatDay(item.originalExpectedCompletionAt);
+  if (!original) return "Sem previsão comercial";
+  const changed =
+    item.originalExpectedCompletionAt?.slice(0, 10) !== item.currentExpectedCompletionAt?.slice(0, 10);
+  return changed ? `Prometida ao cliente: ${original} (revisada)` : "Igual à prometida ao cliente";
 }
 
 function getProgress(item: ImplementationSummary) {
@@ -74,16 +109,21 @@ function ImplementationHeader({ item }: { item: ImplementationSummary }) {
           <strong>{formatDate(item.startedAt)}</strong>
         </div>
         <div className={styles.fact}>
-          <span>Previsão</span>
-          <strong title="A API não fornece uma data prevista de conclusão">
-            Não informada
-          </strong>
+          <span>Responsável geral</span>
+          <strong>{item.responsible?.name ?? "Não atribuído"}</strong>
+          {responsibleHint(item) ? <small>{responsibleHint(item)}</small> : null}
         </div>
         <div className={styles.fact}>
-          <span>Responsável principal</span>
-          <strong title="A implantação não possui responsável principal cadastrado">
-            Não informado
-          </strong>
+          <span>Previsão atual</span>
+          <strong>{formatDay(item.currentExpectedCompletionAt) ?? "Não informada"}</strong>
+          <small>{forecastHint(item)}</small>
+        </div>
+        <div className={styles.fact}>
+          <span>Prazo</span>
+          <StatusBadge
+            label={ImplementationDeadlineLabel(item.deadlineStatus, item.daysOverdue)}
+            color={ImplementationDeadlineColor(item.deadlineStatus)}
+          />
         </div>
       </div>
 
@@ -126,13 +166,27 @@ function ImplementationActions({ item }: { item: ImplementationSummary }) {
   );
 }
 
-function getActivities(implementation: ImplementationDetail) {
+interface ActivityRow {
+  number: number;
+  stageName: string;
+  activity: Pick<ImplementationSummaryActivity, "id" | "name" | "status" | "plannedEndAt" | "completedAt"> & {
+    assignments: { userName: string }[];
+  };
+}
+
+/** Atividades já ordenadas pelo backend (diretas primeiro, depois por etapa). */
+function fromSummary(activities: ImplementationSummaryActivity[]): ActivityRow[] {
+  return activities.map((activity, index) => ({
+    number: index + 1,
+    stageName: activity.stageName ?? "Direta",
+    activity,
+  }));
+}
+
+/** Alternativa quando a listagem não trouxe as atividades: usa o detalhe da implantação. */
+function fromDetail(implementation: ImplementationDetail): ActivityRow[] {
   const staged = implementation.stages.flatMap((stage, stageIndex) =>
-    stage.activities.map((activity) => ({
-      activity,
-      stageIndex,
-      stageName: stage.name,
-    })),
+    stage.activities.map((activity) => ({ activity, stageIndex, stageName: stage.name })),
   );
   const direct = implementation.directActivities.map((activity) => ({
     activity,
@@ -146,7 +200,26 @@ function getActivities(implementation: ImplementationDetail) {
         left.stageIndex - right.stageIndex ||
         left.activity.order - right.activity.order,
     )
-    .map((entry, index) => ({ ...entry, number: index + 1 }));
+    .map((entry, index) => ({ number: index + 1, stageName: entry.stageName, activity: entry.activity }));
+}
+
+function todayIsoInSaoPaulo() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+function ActivityDeadline({ row }: { row: ActivityRow }) {
+  const day = formatDay(row.activity.plannedEndAt);
+  if (!day) return <span title="Atividade ainda sem datas planejadas">Não planejada</span>;
+  const late =
+    row.activity.status !== "COMPLETED" &&
+    row.activity.plannedEndAt!.slice(0, 10) < todayIsoInSaoPaulo();
+  return late ? (
+    <span className={styles.lateDeadline} title="Prazo planejado vencido e atividade não concluída">
+      {day} · atrasada
+    </span>
+  ) : (
+    <span>{day}</span>
+  );
 }
 
 function ImplementationActivities({
@@ -157,12 +230,18 @@ function ImplementationActivities({
   canCreateActivity: boolean;
 }) {
   const router = useRouter();
+  const hasSummaryActivities = item.activities !== undefined;
   const query = useQuery({
     queryKey: ["implementation", item.id],
     queryFn: () => implementationsApi.findById(item.id),
+    enabled: !hasSummaryActivities,
   });
   const implementation = query.data?.data;
-  const activities = implementation ? getActivities(implementation) : [];
+  const activities = hasSummaryActivities
+    ? fromSummary(item.activities!)
+    : implementation
+      ? fromDetail(implementation)
+      : [];
 
   return (
     <section className={styles.expandedContent}>
@@ -225,7 +304,7 @@ function ImplementationActivities({
               key: "deadline",
               header: "Prazo",
               width: "12%",
-              render: () => <span title="A API não fornece prazo para atividades">—</span>,
+              render: (row) => <ActivityDeadline row={row} />,
             },
             {
               key: "status",
@@ -248,7 +327,7 @@ function ImplementationActivities({
           ]}
           data={activities}
           getRowKey={(row) => row.activity.id}
-          isLoading={query.isLoading}
+          isLoading={!hasSummaryActivities && query.isLoading}
           emptyMessage="Esta implantação ainda não possui atividades."
           onRowClick={(row) => {
             router.push(`/activities/${row.activity.id}`);
@@ -265,7 +344,7 @@ function ImplementationActivities({
         />
       )}
       <p className={styles.dataLimitNote}>
-        O cadastro atual não possui prazo previsto para atividades.
+        Prazo = data final planejada da atividade. Atividades sem datas ainda não foram planejadas.
       </p>
     </section>
   );

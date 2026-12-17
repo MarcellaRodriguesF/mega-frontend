@@ -251,6 +251,7 @@ export default function ImplementationDetailsPage({
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["implementation", id] });
     await queryClient.invalidateQueries({ queryKey: ["implementations"] });
+    await queryClient.invalidateQueries({ queryKey: ["implementation-responsibles"] });
     await queryClient.invalidateQueries({
       queryKey: ["implementation-dashboard"],
     });

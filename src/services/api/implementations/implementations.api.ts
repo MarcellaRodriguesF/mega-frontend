@@ -90,8 +90,15 @@ export const implementationsApi = {
         unitId: params.unitId,
         companyId: params.companyId,
         status: params.status,
+        responsibleId: params.responsibleId,
+        deadline: params.deadline,
+        includeActivities: params.includeActivities ? "true" : undefined,
       })}`,
     );
+  },
+
+  listResponsibles(): Promise<ImplementationResponsibleCandidatesResponse> {
+    return apiClient.get<ImplementationResponsibleCandidatesResponse>("/implementations/catalog/responsibles");
   },
 
   dashboard(filters: ImplementationDashboardFilters = {}): Promise<ImplementationDashboardResponse> {

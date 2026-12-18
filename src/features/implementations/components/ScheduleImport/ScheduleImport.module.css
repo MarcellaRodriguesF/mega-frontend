@@ -1,0 +1,11 @@
+.panel { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md, .75rem); background: var(--color-surface); }
+.heading { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.heading h3 { margin: 0; }
+.heading p, .hint { margin: .35rem 0 0; color: var(--color-text-secondary); font-size: .8rem; }
+.controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.controls input { max-width: 100%; }
+.controls span { color: var(--color-text-secondary); font-size: .8rem; }
+.issues { color: var(--color-danger, #a83232); font-size: .85rem; }
+.issues ul { margin: .4rem 0; padding-left: 1.25rem; }
+.success { display: grid; gap: .2rem; padding: .75rem; border-radius: .5rem; background: var(--color-success-surface, #eaf5ee); color: var(--color-success-text, #21643b); font-size: .875rem; }
+@media (max-width: 640px) { .heading { flex-direction: column; } }

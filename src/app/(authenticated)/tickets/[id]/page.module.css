@@ -1,0 +1,219 @@
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.ticketNumber {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--color-border, #dce3e9);
+  border-radius: 999px;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.menu {
+  position: relative;
+}
+.menuItems {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 210px;
+  gap: 0.2rem;
+  padding: 0.4rem;
+  border: 1px solid var(--color-border, #dce3e9);
+  border-radius: 0.7rem;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 14%);
+}
+.menuItems button {
+  min-height: 42px;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--color-text, #1f2937);
+  text-align: left;
+  cursor: pointer;
+}
+.menuItems button:hover,
+.menuItems button:focus-visible {
+  background: #f1f5f9;
+}
+.menuItems button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.emptyMenu {
+  padding: 0.65rem 0.75rem;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 0.875rem;
+}
+.dangerAction {
+  color: var(--color-danger, #b42318) !important;
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin: 0;
+}
+.detailGrid div {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+}
+.detailGrid dt {
+  color: var(--color-text-secondary, #64748b);
+  font-size: 0.82rem;
+}
+.detailGrid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.descriptionBlock {
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border, #e2e8f0);
+}
+.descriptionBlock h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.descriptionBlock p {
+  margin: 0;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.timeline {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0 0 0 1.2rem;
+}
+.timeline li::marker {
+  color: var(--color-primary, #117b59);
+}
+.timelineEvent {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 0.65rem;
+  background: var(--color-surface-subtle, #f8fafc);
+}
+.eventHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+.eventHeading time,
+.eventActor {
+  color: var(--color-text-secondary, #64748b);
+  font-size: 0.85rem;
+}
+.eventHeading time {
+  flex-shrink: 0;
+}
+.eventActor,
+.eventReason {
+  margin: 0.3rem 0 0;
+}
+.eventReason {
+  color: var(--color-text-secondary, #475569);
+  white-space: pre-wrap;
+}
+.eventChanges {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0 0;
+  padding-left: 1rem;
+  color: var(--color-text-secondary, #475569);
+  overflow-wrap: anywhere;
+}
+.eventChanges span {
+  color: var(--color-text, #1f2937);
+  font-weight: 600;
+}
+
+.pager,
+.pager > div,
+.drawerActions,
+.dialogActions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.pager {
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+.drawerActions,
+.dialogActions {
+  justify-content: flex-end;
+}
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 48%);
+}
+.confirmDialog {
+  display: grid;
+  width: min(520px, 100%);
+  max-height: min(90vh, 760px);
+  gap: 1rem;
+  overflow: auto;
+  padding: 1.4rem;
+  border-radius: 1rem;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 20px 70px rgb(0 0 0 / 20%);
+}
+.confirmDialog h2,
+.confirmDialog p {
+  margin: 0;
+}
+.confirmDialog p {
+  color: var(--color-text-secondary, #64748b);
+}
+
+@media (max-width: 900px) {
+  .detailGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .headerActions {
+    justify-content: flex-start;
+  }
+  .detailGrid {
+    grid-template-columns: 1fr;
+  }
+  .eventHeading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .pager {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .drawerActions,
+  .dialogActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+}

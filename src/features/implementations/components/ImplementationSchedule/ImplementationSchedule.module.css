@@ -1,0 +1,38 @@
+.empty { color: var(--color-text-secondary); margin: 0 0 1rem; }
+.ganttControls { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin: .75rem 0; }
+.ganttControls > :first-child { width: min(15rem, 100%); }
+.navigation { display: flex; align-items: center; gap: .4rem; }
+.timelineViewport { width: 100%; overflow-x: auto; padding-bottom: .5rem; }
+.gantt { display: grid; gap: .65rem; min-width: calc(15rem + var(--timeline-width, 500px) + 1rem); padding: .25rem 0 1rem; }
+.row { display: grid; grid-template-columns: 15rem var(--timeline-width, 500px); align-items: center; gap: 1rem; }
+.axisRow { min-height: 2.5rem; }
+.axis { position: relative; height: 2rem; border-bottom: 1px solid var(--color-border, #e6e8eb); }
+.axisTick { position: absolute; bottom: .35rem; transform: translateX(-50%); color: var(--color-text-secondary); font-size: .7rem; white-space: nowrap; }
+.todayMarker { position: absolute; z-index: 2; top: -.2rem; height: calc(100% + .4rem); border-left: 2px solid var(--color-danger, #c34545); pointer-events: none; }
+.rowLabel { display: grid; gap: .2rem; }
+.rowLabel strong { font-size: .875rem; }
+.rowLabel small, .activity p, .activity small { color: var(--color-text-secondary); font-size: .75rem; }
+.track { position: relative; height: 1.5rem; border-radius: 999px; background: var(--color-background-secondary, #f2f4f7); }
+.bar { position: absolute; top: .25rem; height: 1rem; min-width: .5rem; border-radius: 999px; background: var(--color-primary, #25815a); }
+.stageBar { position: absolute; top: .15rem; height: 1.2rem; min-width: .5rem; border-radius: 999px; background: var(--color-info, #5079bf); }
+.stageRow .rowLabel { grid-template-columns: auto 1fr; align-items: center; }
+.stageRow .rowLabel small { grid-column: 2; }
+.stageToggle { grid-row: 1 / span 2; display: flex; border: 0; padding: .15rem; color: var(--color-text-secondary); background: transparent; cursor: pointer; }
+.lateBar { position: absolute; top: .25rem; height: 1rem; min-width: .5rem; border-radius: 999px; background: var(--color-danger, #c34545); }
+.activityList { display: grid; gap: .5rem; margin-top: .5rem; }
+.activity { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--color-border, #e6e8eb); padding: .75rem 0; }
+.activity p { margin: .2rem 0; }
+.editor { display: grid; gap: .75rem; border-top: 1px solid var(--color-border, #e6e8eb); margin-top: .75rem; padding-top: 1rem; }
+.editor h3, .dependencies h4 { margin: 0; }
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.fields > * { flex: 1 1 12rem; }
+.dependencies { display: grid; gap: .5rem; }
+.dependency { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.actions { display: flex; justify-content: flex-end; gap: .5rem; }
+@media (max-width: 640px) {
+  .ganttControls { align-items: flex-end; flex-wrap: wrap; }
+  .ganttControls > :first-child { flex: 1 1 10rem; }
+  .gantt { min-width: calc(9rem + var(--timeline-width, 500px) + .5rem); }
+  .row { grid-template-columns: 9rem var(--timeline-width, 500px); gap: .5rem; }
+  .activity { align-items: flex-start; }
+}

@@ -26,29 +26,34 @@
 }
 
 .title {
-  font-size: var(--font-size-2xl);
+  font-size: clamp(22px, 2.2vw, 26px);
   font-weight: var(--font-weight-semibold);
   line-height: 1.25;
   color: var(--color-text);
-  letter-spacing: -0.5px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .description {
   font-size: var(--font-size-base);
   color: var(--color-text-secondary);
-  line-height: 1.5;
-  max-width: 600px;
+  line-height: 1.55;
+  max-width: 720px;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--spacing-2);
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 639px) {
   .actions {
     width: 100%;
+    justify-content: flex-start;
   }
 }

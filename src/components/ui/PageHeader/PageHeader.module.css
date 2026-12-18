@@ -1,28 +1,48 @@
+/* Mesma escala do PageHeader de layout: títulos iguais em todos os módulos. */
 .pageHeader {
   display: flex;
   flex-direction: var(--page-header-direction);
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
+  gap: var(--spacing-4);
+  width: 100%;
+  min-width: 0;
+}
+
+.pageHeader > div:first-child {
+  min-width: 0;
 }
 
 .title {
   color: var(--color-text);
-  font-size: var(--font-size-xl);
-  font-weight: 700;
-  letter-spacing: -0.045em;
-  line-height: 1.2;
+  font-size: clamp(22px, 2.2vw, 26px);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .description {
-  margin-top: 8px;
+  margin-top: var(--spacing-2);
+  max-width: 720px;
   color: var(--color-text-secondary);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--font-size-base);
+  line-height: 1.55;
 }
 
 .action {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 639px) {
+  .action {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }

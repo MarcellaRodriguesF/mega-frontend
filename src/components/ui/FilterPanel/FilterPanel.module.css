@@ -1,0 +1,67 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+/* Botão só existe no celular/tablet estreito. */
+.toggle {
+  display: none;
+  align-items: center;
+  gap: var(--spacing-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--control-font-size);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-brand-white);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.caret {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  transition: transform var(--transition-fast);
+}
+
+.panel[data-open="true"] .caret {
+  transform: rotate(180deg);
+}
+
+.content {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .toggle {
+    display: flex;
+  }
+
+  .content {
+    display: none;
+  }
+
+  .panel[data-open="true"] .content {
+    display: block;
+  }
+}

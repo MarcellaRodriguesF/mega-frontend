@@ -20,6 +20,7 @@ import {
   X,
   List,
   Bell,
+  type Icon,
 } from "@phosphor-icons/react";
 import styles from "./Sidebar.module.css";
 
@@ -58,72 +59,42 @@ export default function Sidebar({
   });
   const unreadNotifications = notificationsCountQuery.data?.data.count ?? 0;
 
-  const navigationGroups = [
+  // Menu agrupado por finalidade. Visibilidade segue as permissões existentes.
+  const navigationGroups: {
+    label: string;
+    items: { label: string; href: string; Icon: Icon; visible: boolean; soon?: boolean }[];
+  }[] = [
     {
+      label: "Visão geral",
+      items: [{ label: "Dashboard", href: "/dashboard", Icon: House, visible: hasPermission(PERMISSIONS.DASHBOARD) }],
+    },
+    {
+      label: "Operação",
       items: [
-        {
-          label: "Dashboard",
-          href: "/dashboard",
-          Icon: House,
-          permission: PERMISSIONS.DASHBOARD,
-        },
-        {
-          label: "Empresas",
-          href: "/companies",
-          Icon: Users,
-          permission: PERMISSIONS.CLIENTS,
-        },
-        {
-          label: "Usinas",
-          href: "/units",
-          Icon: SolarPanel,
-          permission: PERMISSIONS.UNITS,
-        },
-        {
-          label: "Implantações",
-          href: "/implementations",
-          Icon: Clipboard,
-          permission: PERMISSIONS.IMPLEMENTATIONS,
-        },
-        {
-          label: "Notificações",
-          href: "/notifications",
-          Icon: Bell,
-          permission: PERMISSIONS.IMPLEMENTATIONS,
-        },
-        {
-          label: "Atividades",
-          href: "/activities",
-          Icon: ClipboardText,
-          permission: PERMISSIONS.ACTIVITIES,
-        },
-        {
-          label: "Chamados",
-          href: "/tickets",
-          Icon: Headset,
-          permission: PERMISSIONS.OCCURRENCES,
-        },
-        {
-          label: "Provedores",
-          href: "/providers",
-          Icon: WifiHigh,
-          permission: PERMISSIONS.PROVIDERS,
-        },
-        {
-          label: "Relatórios",
-          href: "/reports",
-          Icon: ChartBar,
-          permission: PERMISSIONS.REPORTS,
-        },
-        {
-          label: "Configurações",
-          href: "/settings",
-          Icon: GearSix,
-          permission: PERMISSIONS.SETTINGS,
-        },
+        { label: "Implantações", href: "/implementations", Icon: Clipboard, visible: hasPermission(PERMISSIONS.IMPLEMENTATIONS) },
+        { label: "Atividades", href: "/activities", Icon: ClipboardText, visible: hasPermission(PERMISSIONS.ACTIVITIES) },
+        { label: "Chamados", href: "/tickets", Icon: Headset, visible: hasPermission(PERMISSIONS.OCCURRENCES) },
+        // Quem recebe notificações (implantações, atividades ou chamados) vê o item.
+        { label: "Notificações", href: "/notifications", Icon: Bell, visible: canAccessNotifications },
       ],
     },
-  ] as const;
+    {
+      label: "Cadastros",
+      items: [
+        { label: "Empresas", href: "/companies", Icon: Users, visible: hasPermission(PERMISSIONS.CLIENTS) },
+        { label: "Usinas", href: "/units", Icon: SolarPanel, visible: hasPermission(PERMISSIONS.UNITS) },
+        { label: "Provedores", href: "/providers", Icon: WifiHigh, visible: hasPermission(PERMISSIONS.PROVIDERS) },
+      ],
+    },
+    {
+      label: "Administração",
+      items: [
+        // Módulo de relatórios ainda não existe: item informativo, sem link para página inexistente.
+        { label: "Relatórios", href: "/reports", Icon: ChartBar, visible: hasPermission(PERMISSIONS.REPORTS), soon: true },
+        { label: "Configurações", href: "/settings", Icon: GearSix, visible: hasPermission(PERMISSIONS.SETTINGS) },
+      ],
+    },
+  ];
 
   return (
     <>
@@ -175,16 +146,29 @@ export default function Sidebar({
 
         {/* Navegação */}
         <nav className={styles.navigation} aria-label="Navegação principal">
-          {navigationGroups.map((group, index) => (
-            <div className={styles.navGroup} key={index}>
-              {group.items
-                .filter(
-                  ({ permission, href }) =>
-                    hasPermission(permission) ||
-                    (href === "/notifications" &&
-                      hasPermission(PERMISSIONS.ACTIVITIES)),
-                )
-                .map(({ label, href, Icon }) => {
+          {navigationGroups.map((group) => {
+            const items = group.items.filter((item) => item.visible);
+            if (!items.length) return null;
+            return (
+              <div className={styles.navGroup} key={group.label} role="group" aria-label={group.label}>
+                <span className={styles.groupLabel} data-group-label aria-hidden="true">
+                  {group.label}
+                </span>
+                {items.map(({ label, href, Icon: ItemIcon, soon }) => {
+                  if (soon) {
+                    return (
+                      <span
+                        className={`${styles.navLink} ${styles.navLinkDisabled}`}
+                        key={href}
+                        aria-disabled="true"
+                        title={collapsed ? `${label} (em breve)` : undefined}
+                      >
+                        <ItemIcon size={20} weight="regular" aria-hidden="true" />
+                        <span className={styles.navText}>{label}</span>
+                        <span className={styles.soonBadge}>em breve</span>
+                      </span>
+                    );
+                  }
                   const active =
                     pathname === href ||
                     pathname.startsWith(`${href}/`) ||
@@ -197,9 +181,7 @@ export default function Sidebar({
 
                   return (
                     <Link
-                      className={`${styles.navLink} ${
-                        active ? styles.activeLink : ""
-                      }`}
+                      className={`${styles.navLink} ${active ? styles.activeLink : ""}`}
                       href={href}
                       key={href}
                       aria-label={label}
@@ -207,7 +189,7 @@ export default function Sidebar({
                       title={collapsed ? label : undefined}
                       onClick={onClose}
                     >
-                      <Icon size={20} weight="regular" aria-hidden="true" />
+                      <ItemIcon size={20} weight={active ? "fill" : "regular"} aria-hidden="true" />
 
                       <span className={styles.navText}>{label}</span>
                       {href === "/notifications" && unreadNotifications > 0 ? (
@@ -221,8 +203,9 @@ export default function Sidebar({
                     </Link>
                   );
                 })}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </nav>
       </aside>
     </>

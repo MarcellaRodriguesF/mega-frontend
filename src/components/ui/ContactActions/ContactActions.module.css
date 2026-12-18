@@ -190,3 +190,11 @@
     transition: none;
   }
 }
+
+/* Telas de toque (Entrega UX): alvo mínimo de 40px sem mudar o visual no desktop. */
+@media (max-width: 767px), (pointer: coarse) {
+  .phone {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}

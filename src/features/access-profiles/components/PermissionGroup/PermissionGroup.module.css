@@ -237,3 +237,19 @@
     min-height: 64px;
   }
 }
+
+/* Telas de toque (Entrega UX): alvo mínimo de 40px sem mudar o visual no desktop. */
+@media (max-width: 767px), (pointer: coarse) {
+  .expandButton,
+  .clearButton {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* Interruptor mantém o desenho; só a área de toque cresce. */
+  .toggle::after {
+    content: "";
+    position: absolute;
+    inset: -10px -4px;
+  }
+}

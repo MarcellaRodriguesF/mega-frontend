@@ -397,3 +397,10 @@
     border-radius: 18px;
   }
 }
+
+/* Alvo de toque do link da marca (Entrega UX). */
+.brand {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}

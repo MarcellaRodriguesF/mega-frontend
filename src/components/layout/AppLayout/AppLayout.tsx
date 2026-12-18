@@ -12,19 +12,37 @@ import Header from "../Header/Header";
 import Sidebar from "../Sidebar/Sidebar";
 import styles from "./AppLayout.module.css";
 
+const SIDEBAR_STORAGE_KEY = "mega-sidebar";
+
 interface AppLayoutProps {
   children: ReactNode;
 }
 
 export default function AppLayout({ children }: AppLayoutProps) {
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  // Expandido por padrão em telas largas (rótulos visíveis); a escolha do
+  // usuário fica salva. Este layout só renderiza no cliente (após a sessão).
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved === "collapsed") return true;
+    if (saved === "expanded") return false;
+    return window.innerWidth < 1280;
+  });
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const toggleSidebar = useCallback(() => {
-    setIsCollapsed((previous) => !previous);
+    setIsCollapsed((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "collapsed" : "expanded");
+      } catch {
+        // armazenamento indisponível: só não lembra a preferência
+      }
+      return next;
+    });
   }, []);
 
   const closeMobileMenu = useCallback(() => {

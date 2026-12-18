@@ -17,7 +17,7 @@
 .stageBar { position: absolute; top: .15rem; height: 1.2rem; min-width: .5rem; border-radius: 999px; background: var(--color-info, #5079bf); }
 .stageRow .rowLabel { grid-template-columns: auto 1fr; align-items: center; }
 .stageRow .rowLabel small { grid-column: 2; }
-.stageToggle { grid-row: 1 / span 2; display: flex; border: 0; padding: .15rem; color: var(--color-text-secondary); background: transparent; cursor: pointer; }
+.stageToggle { grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 0; border-radius: var(--radius-sm); padding: .15rem; color: var(--color-text-secondary); background: transparent; cursor: pointer; }
 .lateBar { position: absolute; top: .25rem; height: 1rem; min-width: .5rem; border-radius: 999px; background: var(--color-danger, #c34545); }
 .activityList { display: grid; gap: .5rem; margin-top: .5rem; }
 .activity { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--color-border, #e6e8eb); padding: .75rem 0; }

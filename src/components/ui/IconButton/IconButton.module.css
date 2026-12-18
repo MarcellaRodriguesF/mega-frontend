@@ -68,3 +68,12 @@
     background-color: var(--color-danger-light);
   }
 }
+
+/* Telas de toque (Entrega UX): alvo mínimo de 40px sem mudar o visual no desktop. */
+@media (max-width: 767px), (pointer: coarse) {
+  .sm,
+  .md {
+    width: 40px;
+    height: 40px;
+  }
+}

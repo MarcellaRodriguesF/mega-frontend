@@ -1,5 +1,7 @@
 "use client";
 
+import FilterPanel from "@/components/ui/FilterPanel/FilterPanel";
+
 import Button from "@/components/ui/Button/Button";
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
@@ -61,6 +63,7 @@ export default function ActivityFilters({
   }
 
   return (
+    <FilterPanel activeCount={[filters.implementationId, filters.companyId, filters.unitId, filters.status, filters.executorId, filters.supervisorId, filters.from, filters.to, filters.search, filters.scope && filters.scope !== "all" ? filters.scope : ""].filter(Boolean).length}>
     <div className={styles.wrapper}>
       <div className={styles.filters}>
         <Input
@@ -160,5 +163,6 @@ export default function ActivityFilters({
         ) : null}
       </div>
     </div>
+    </FilterPanel>
   );
 }

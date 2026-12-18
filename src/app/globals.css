@@ -14,7 +14,8 @@
   --color-background: var(--color-page);
   --color-surface: var(--color-brand-white);
   --color-surface-elevated: var(--color-brand-white);
-  --color-text: var(--color-brand-black);
+  /* Texto principal: preto da marca levemente puxado ao verde-escuro (menos duro que #000). */
+  --color-text: color-mix(in srgb, var(--color-brand-black) 86%, var(--color-brand-dark));
   --color-text-secondary: color-mix(
     in srgb,
     var(--color-text) 68%,
@@ -35,6 +36,8 @@
     var(--color-brand-dark) 5%,
     var(--color-brand-white)
   );
+  /* Usado pela DataTable e outros componentes; não existia (cabeçalho ficava sem fundo). */
+  --color-background-secondary: var(--color-muted-surface);
   --color-sidebar: var(--color-surface);
   --color-header: color-mix(in srgb, var(--color-surface) 94%, transparent);
   --color-focus-ring: color-mix(
@@ -104,10 +107,20 @@
   --radius-xl: 16px;
   --radius-full: 999px;
 
-  /* Sombras */
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12);
+  /* Sombras: discretas; superfícies se separam por borda, sombra só em camadas (menu, modal). */
+  --shadow-xs: 0 1px 2px rgba(5, 50, 41, 0.04);
+  --shadow-sm: 0 1px 3px rgba(5, 50, 41, 0.06), 0 1px 2px rgba(5, 50, 41, 0.04);
+  --shadow-md: 0 6px 16px rgba(5, 50, 41, 0.08);
+  --shadow-lg: 0 16px 40px rgba(5, 50, 41, 0.14);
+
+  /* Controles (botões, inputs, selects): mesma altura em toda a plataforma;
+     maior em telas de toque (ver media query abaixo). */
+  --control-height: 40px;
+  --control-height-sm: 34px;
+  --control-font-size: 14px;
+  --focus-ring: 0 0 0 3px var(--color-focus-ring);
+  --focus-outline: 2px solid var(--color-primary);
+  --transition-fast: 150ms ease;
 
   /* Superfícies e estados */
   --color-page: #f7f8fa;
@@ -159,11 +172,38 @@ input {
   font: inherit;
 }
 
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
-  /* outline: 3px solid var(--color-focus-ring); */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* Foco visível para navegação por teclado (estava desativado). Só aparece com
+   teclado (:focus-visible), não ao clicar. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="tab"]):focus-visible {
+  outline: var(--focus-outline);
   outline-offset: 2px;
+}
+
+/* Telas de toque: alvos de no mínimo 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  :root {
+    --control-height: 44px;
+    --control-height-sm: 40px;
+  }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .headerTitle{

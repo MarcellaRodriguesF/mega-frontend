@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEventValues, implementationEventLabel } from "@/constants/enums/implementations/implementation-event";
+
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -917,12 +919,12 @@ export default function ImplementationDetailsPage({
               }
             >
               <List
-                items={history}
+                items={history.slice(0, 5)}
                 keyExtractor={(item) => item.id}
                 getItem={(item) => ({
                   title: item.description,
                   subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
-                  description: item.eventType.replaceAll("_", " "),
+                  description: implementationEventLabel(item.eventType),
                 })}
               />
             </Card>
@@ -1248,13 +1250,13 @@ export default function ImplementationDetailsPage({
                   title: item.description,
                   subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
                   description: [
-                    item.eventType.replaceAll("_", " "),
+                    implementationEventLabel(item.eventType),
                     item.reason ? `Justificativa: ${item.reason}` : null,
-                    item.previousValues
-                      ? `Anterior: ${JSON.stringify(item.previousValues)}`
+                    formatEventValues(item.previousValues)
+                      ? `Antes — ${formatEventValues(item.previousValues)}`
                       : null,
-                    item.newValues
-                      ? `Novo: ${JSON.stringify(item.newValues)}`
+                    formatEventValues(item.newValues)
+                      ? `Depois — ${formatEventValues(item.newValues)}`
                       : null,
                   ]
                     .filter(Boolean)

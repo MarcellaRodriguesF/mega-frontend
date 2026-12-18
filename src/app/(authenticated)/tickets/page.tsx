@@ -308,6 +308,7 @@ export default function TicketsPage() {
     {
       key: "name",
       header: "Nome",
+      width: "22%",
       sortable: true,
       mobileRole: "title" as const,
       render: (ticket: Ticket) => <strong>{ticket.name}</strong>,

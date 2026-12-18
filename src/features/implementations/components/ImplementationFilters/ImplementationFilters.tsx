@@ -1,5 +1,7 @@
 "use client";
 
+import FilterPanel from "@/components/ui/FilterPanel/FilterPanel";
+
 import Select from "@/components/ui/Select/Select";
 import {
   ImplementationStatus,
@@ -59,6 +61,7 @@ export default function ImplementationFilters({
   const statusValue = status || "all";
 
   return (
+    <FilterPanel activeCount={[companyId, unitId, status, responsibleId, deadline].filter(Boolean).length}>
     <div className={styles.filters}>
       <Select
         label="Cliente"
@@ -128,5 +131,6 @@ export default function ImplementationFilters({
         }
       />
     </div>
+    </FilterPanel>
   );
 }

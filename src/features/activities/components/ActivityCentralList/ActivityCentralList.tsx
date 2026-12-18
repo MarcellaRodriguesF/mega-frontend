@@ -90,6 +90,7 @@ export default function ActivityCentralList({
         columns={[
           {
             key: "name",
+            width: "22%",
             header: "Atividade",
             mobileRole: "title",
             render: (item) => (
@@ -108,7 +109,8 @@ export default function ActivityCentralList({
           },
           {
             key: "implementation",
-            header: "Implantação · cliente · unidade",
+            width: "19%",
+            header: "Implantação",
             render: (item) => (
               <div className={styles.stack}>
                 {item.implementation ? (
@@ -135,7 +137,8 @@ export default function ActivityCentralList({
           },
           {
             key: "people",
-            header: "Executor · supervisor",
+            width: "15%",
+            header: "Responsáveis",
             hideOnMobile: true,
             render: (item) => (
               <div className={styles.stack}>
@@ -152,13 +155,15 @@ export default function ActivityCentralList({
           },
           {
             key: "period",
+            width: "11%",
             header: "Planejamento",
             render: (item) =>
               formatPlannedPeriod(item.plannedStartAt, item.plannedEndAt, item.plannedDurationDays),
           },
           {
             key: "status",
-            header: "Status · prazo",
+            width: "13%",
+            header: "Status",
             mobileRole: "status",
             render: (item) => (
               <div className={styles.stack}>
@@ -177,6 +182,7 @@ export default function ActivityCentralList({
           },
           {
             key: "dependencies",
+            width: "12%",
             header: "Dependências",
             render: (item) => <DependencyCell item={item} returnQuery={returnQuery} />,
           },

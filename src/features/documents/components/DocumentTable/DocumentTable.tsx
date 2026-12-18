@@ -24,7 +24,8 @@ interface DocumentTableProps {
   onView: (document: DocumentTableItem) => void;
   onDownload: (document: DocumentTableItem) => void;
   onEdit: (document: DocumentTableItem) => void;
-  onDelete: (document: DocumentTableItem) => void;
+  /** Opcional: sem ele, a ação de remover não aparece. */
+  onDelete?: (document: DocumentTableItem) => void;
   canManage?: boolean;
 }
 
@@ -193,7 +194,7 @@ export default function DocumentTable({
               label={`Editar ${document.name}`}
               onClick={() => onEdit(document)}
             /> : null}
-            {canManage ? <IconButton
+            {canManage && onDelete ? <IconButton
               action="delete"
               size="sm"
               label={`Excluir ${document.name}`}

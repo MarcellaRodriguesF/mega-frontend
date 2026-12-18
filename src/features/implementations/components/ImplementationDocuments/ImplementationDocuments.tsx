@@ -25,7 +25,8 @@ function categoryLabel(value: string | null) {
   return categories.find((item) => item.value === value)?.label ?? value ?? "—";
 }
 
-export default function ImplementationDocuments({ implementationId, canManage }: { implementationId: string; canManage: boolean }) {
+/** `canDelete`: remover documentos (bloqueado em implantação encerrada); anexar/editar seguem `canManage`. */
+export default function ImplementationDocuments({ implementationId, canManage, canDelete = canManage }: { implementationId: string; canManage: boolean; canDelete?: boolean }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<ImplementationDocumentCategory>("OTHER");
@@ -108,7 +109,7 @@ export default function ImplementationDocuments({ implementationId, canManage }:
           onView={(row) => { const document = documents.find((item) => item.id === row.id); if (document) void implementationsApi.previewDocument(implementationId, document).catch(() => toast.error("Não foi possível visualizar o arquivo.")); }}
           onDownload={(row) => { const document = documents.find((item) => item.id === row.id); if (document) void implementationsApi.downloadDocument(implementationId, document).catch(() => toast.error("Não foi possível baixar o arquivo.")); }}
           onEdit={(row) => { const document = documents.find((item) => item.id === row.id); if (document) { setEditing(document); setEditName(document.name); setEditCategory(document.category); } }}
-          onDelete={(row) => setDeleting(documents.find((item) => item.id === row.id) ?? null)}
+          onDelete={canDelete ? (row) => setDeleting(documents.find((item) => item.id === row.id) ?? null) : undefined}
         />
       )}
       {!documents.length && !query.isLoading && !query.isError ? <p>Nenhum documento anexado a esta implantação.</p> : null}

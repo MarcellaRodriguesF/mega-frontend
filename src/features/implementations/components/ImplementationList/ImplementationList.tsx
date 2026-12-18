@@ -156,7 +156,7 @@ function ImplementationActions({ item }: { item: ImplementationSummary }) {
       </summary>
       <div className={styles.actionMenuItems}>
         <Link href={`/implementations/${item.id}`}>Abrir implantação</Link>
-        {canCreateActivity ? (
+        {canCreateActivity && item.status === "IN_PROGRESS" ? (
           <Link href={`/implementations/${item.id}?tab=work&action=addActivity`}>
             Adicionar atividade
           </Link>
@@ -250,7 +250,7 @@ function ImplementationActivities({
           <h2>Atividades da implantação</h2>
           <p>Atividades diretas e organizadas por etapa.</p>
         </div>
-        {canCreateActivity ? (
+        {canCreateActivity && item.status === "IN_PROGRESS" ? (
           <Link
             className={styles.addActivity}
             href={`/implementations/${item.id}?tab=work&action=addActivity`}

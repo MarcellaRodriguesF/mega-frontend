@@ -27,7 +27,7 @@ import { getApiErrorMessage } from "@/services/api/error-messages";
 import UserDrawer from "@/features/users/components/UserDrawer/UserDrawer";
 
 export default function UsersPage() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user: currentUser } = useAuth();
   const canAccess = hasPermission(PERMISSIONS.USERS);
   const canListProfiles = hasPermission(PERMISSIONS.ACCESS_PROFILES);
   const permissionsRef = useRef({ canAccess, canListProfiles });
@@ -132,7 +132,7 @@ export default function UsersPage() {
 
       if (permissionsRef.current.canAccess) await usersQuery.refetch();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
+      if (error instanceof ApiError && error.status === 403 && error.code === "FORBIDDEN") {
         setIsForbidden(true);
         throw error;
       }
@@ -182,7 +182,7 @@ export default function UsersPage() {
 
       if (permissionsRef.current.canAccess) await usersQuery.refetch();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
+      if (error instanceof ApiError && error.status === 403 && error.code === "FORBIDDEN") {
         setIsForbidden(true);
         throw error;
       }
@@ -218,6 +218,7 @@ export default function UsersPage() {
         onClose={closeDrawer}
         onSubmit={(data) => handleUpdateUser(data, user)}
         user={user}
+        isSelf={user.id === currentUser?.id}
         profiles={
           canUseProfileCatalog && profiles.length > 0
             ? profiles

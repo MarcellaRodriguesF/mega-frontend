@@ -9,6 +9,10 @@ import {
   ActivityDeadlineLabel,
 } from "@/constants/enums/activities/activity-deadline-status.enum";
 import {
+  ImplementationStatusColor,
+  ImplementationStatusLabel,
+} from "@/constants/enums/implementations/implementation-status.enum";
+import {
   ImplementationWorkStatusColor,
   ImplementationWorkStatusLabel,
 } from "@/constants/enums/implementations/implementation-work-status.enum";
@@ -117,6 +121,12 @@ export default function ActivityCentralList({
                 ) : (
                   <span>Independente</span>
                 )}
+                {item.implementation && item.implementation.status !== "IN_PROGRESS" ? (
+                  <StatusBadge
+                    label={ImplementationStatusLabel(item.implementation.status)}
+                    color={ImplementationStatusColor(item.implementation.status)}
+                  />
+                ) : null}
                 <span className={styles.muted}>
                   {[item.company?.name, item.unit?.name].filter(Boolean).join(" · ") || "Sem cliente/unidade"}
                 </span>

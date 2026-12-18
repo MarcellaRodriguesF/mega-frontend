@@ -48,7 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const handleSessionExpired = useCallback(() => {
     setUser(null);
-    router.replace("/login");
+    // Volta para a mesma página depois de entrar de novo.
+    const current = `${window.location.pathname}${window.location.search}`;
+    const next = current.startsWith("/login") ? "" : `?next=${encodeURIComponent(current)}`;
+    router.replace(`/login${next}`);
   }, [router]);
 
   useEffect(() => {

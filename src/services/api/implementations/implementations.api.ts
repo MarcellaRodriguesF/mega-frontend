@@ -148,11 +148,17 @@ export const implementationsApi = {
     return apiClient.post<StageResponse>(`/implementations/${id}/stages`, data);
   },
 
-  cancel(id: string): Promise<ImplementationResponse> {
-    return apiClient.post<ImplementationResponse>(`/implementations/${id}/cancel`);
+  cancel(id: string, reason?: string): Promise<ImplementationResponse> {
+    return apiClient.post<ImplementationResponse>(`/implementations/${id}/cancel`, reason ? { reason } : {});
   },
 
-  update(id: string, data: { name: string; description: string | null; commercialNotes?: string | null }): Promise<ImplementationResponse> {
+  /** A data de conclusão é definida pelo servidor. */
+  complete(id: string): Promise<ImplementationResponse> {
+    return apiClient.post<ImplementationResponse>(`/implementations/${id}/complete`, {});
+  },
+
+  /** PATCH parcial: campos omitidos são preservados; null limpa. */
+  update(id: string, data: { name?: string; description?: string | null; commercialNotes?: string | null }): Promise<ImplementationResponse> {
     return apiClient.patch<ImplementationResponse>(`/implementations/${id}`, data);
   },
 

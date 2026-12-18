@@ -236,7 +236,33 @@ export interface ImplementationStage {
   completedAt: string | null;
   plannedStartAt: string | null;
   plannedEndAt: string | null;
+  /** Progresso derivado das atividades (a etapa não é concluída automaticamente). */
+  activityProgress?: { total: number; completed: number };
   activities: ImplementationActivity[];
+}
+
+/** Operação permitida (ou não) pelo estado atual da implantação, calculada no backend. */
+export interface ImplementationLifecycleOperation {
+  allowed: boolean;
+  reason: string | null;
+  reasonCode: string | null;
+}
+
+export type ImplementationLifecycleOperationName =
+  | "EDIT_DATA"
+  | "ASSIGN_RESPONSIBLE"
+  | "REVISE_FORECAST"
+  | "PLANNING"
+  | "DOCUMENT_UPLOAD"
+  | "DOCUMENT_DELETE"
+  | "CANCEL"
+  | "COMPLETE";
+
+export interface ImplementationLifecycle {
+  terminal: boolean;
+  totalActivities: number;
+  pendingActivities: number;
+  operations: Record<ImplementationLifecycleOperationName, ImplementationLifecycleOperation>;
 }
 
 export interface CapturedContext {
@@ -274,6 +300,7 @@ export interface ImplementationDetail {
   directActivities: ImplementationActivity[];
   stages: ImplementationStage[];
   connectivityEditable: false;
+  lifecycle: ImplementationLifecycle;
 }
 
 export type ImplementationDocumentCategory = "PROPOSAL" | "CONTRACT" | "REFERENCE_SCHEDULE" | "OTHER";
@@ -322,7 +349,9 @@ export interface ListImplementationsQuery {
 export type ImplementationResponse = ApiSuccess<ImplementationDetail>;
 export type ImplementationsResponse = ApiSuccess<ImplementationPage>;
 export interface ImplementationDashboard {
-  counts: { active: number; overdue: number; onTime: number; awaitingAssignment: number; awaitingReceipt: number; completed: number };
+  counts: { total?: number; active: number; overdue: number; onTime: number; awaitingAssignment: number; awaitingReceipt: number; completed: number; cancelled?: number };
+  /** Indicadores de atividades (null sem ACTIVITIES_ACCESS). Critérios em TECHNICAL.md. */
+  activities?: { total: number; notStarted: number; inProgress: number; completed: number; overdue: number; blocked: number; withoutExecutor: number } | null;
   attention: { id: string; name: string; status: string; companyName: string | null; unitName: string | null; responsible: string | null; originalExpectedCompletionAt: string | null; currentExpectedCompletionAt: string | null; daysLate: number; progress: number }[];
   riskCriteria: null;
   filterOptions: { responsibles: { id: string; name: string }[]; companies: { id: string; name: string }[]; units: { id: string; name: string }[] };

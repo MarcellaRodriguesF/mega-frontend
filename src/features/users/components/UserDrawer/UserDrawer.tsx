@@ -18,6 +18,7 @@ interface UserDrawerProps {
   isLoading?: boolean;
   user?: User | null;
   profiles: AccessProfile[];
+  isSelf?: boolean;
 }
 
 export default function UserDrawer({
@@ -27,6 +28,7 @@ export default function UserDrawer({
   isLoading = false,
   user,
   profiles,
+  isSelf = false,
 }: UserDrawerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -76,6 +78,7 @@ export default function UserDrawer({
         isLoading={isLoading}
         user={user}
         profiles={profiles}
+        isSelf={isSelf}
       />
     </Drawer>
   );

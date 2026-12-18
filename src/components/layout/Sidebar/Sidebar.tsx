@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { SETTINGS_DESTINATIONS } from "@/app/(authenticated)/settings/settings-access";
 import { notificationsApi } from "@/services/api/notifications/notifications.api";
+import { UNREAD_COUNT_REFRESH_MS, unreadBadgeLabel } from "@/features/notifications/notification-links";
 import {
   ChartBar,
   Clipboard,
@@ -39,13 +40,21 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const { hasPermission } = useAuth();
+  // Chamados também notificam (Entrega 5).
   const canAccessNotifications =
     hasPermission(PERMISSIONS.IMPLEMENTATIONS) ||
-    hasPermission(PERMISSIONS.ACTIVITIES);
+    hasPermission(PERMISSIONS.ACTIVITIES) ||
+    hasPermission(PERMISSIONS.OCCURRENCES);
+  // Uma única consulta compartilhada (mesma chave na página de notificações).
+  // Atualiza a cada 60 s só com a aba visível e ao voltar para a aba.
   const notificationsCountQuery = useQuery({
     queryKey: ["notifications", "unread-count"],
     queryFn: () => notificationsApi.unreadCount(),
     enabled: canAccessNotifications,
+    refetchInterval: UNREAD_COUNT_REFRESH_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    staleTime: 15_000,
   });
   const unreadNotifications = notificationsCountQuery.data?.data.count ?? 0;
 
@@ -206,9 +215,7 @@ export default function Sidebar({
                           className={styles.notificationBadge}
                           aria-label={`${unreadNotifications} não lidas`}
                         >
-                          {unreadNotifications > 99
-                            ? "99+"
-                            : unreadNotifications}
+                          {unreadBadgeLabel(unreadNotifications)}
                         </span>
                       ) : null}
                     </Link>

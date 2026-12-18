@@ -88,7 +88,7 @@ export default function AccessProfilesPage() {
 
       router.push(`/access-profiles/${response.data.id}`);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
+      if (err instanceof ApiError && err.status === 403 && err.code === "FORBIDDEN") {
         setIsForbidden(true);
         throw err;
       }

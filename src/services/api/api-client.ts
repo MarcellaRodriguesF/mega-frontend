@@ -1,4 +1,4 @@
-import { notifySessionExpired } from "./session-handler";
+import { notifyDataChanged, notifySessionExpired } from "./session-handler";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -83,6 +83,19 @@ function applyHeaders(headers: Headers, body: BodyInit | null | undefined) {
   }
 }
 
+function normalizePath(path: string) {
+  return path.split("?")[0].replace(/\/+$/, "");
+}
+
+function isAuthEndpoint(path: string) {
+  const normalized = normalizePath(path);
+  return (
+    normalized === "/auth/login" ||
+    normalized === "/auth/logout" ||
+    normalized === "/auth/refresh"
+  );
+}
+
 async function execute(path: string, options: ApiRequestOptions) {
   if (!API_URL) {
     throw new Error("A variável NEXT_PUBLIC_API_URL não está configurada.");
@@ -98,6 +111,57 @@ async function execute(path: string, options: ApiRequestOptions) {
   });
 }
 
+/**
+ * Sessão (Entrega 3): o access token fica num cookie httpOnly de curta
+ * duração; o refresh token, em outro cookie httpOnly enviado só a /auth.
+ * O frontend nunca lê nem guarda tokens. Quando a API indica que o access
+ * token faltou ou expirou, renova a sessão uma única vez — requisições
+ * simultâneas compartilham a mesma renovação — e repete a requisição original.
+ */
+const RENEWABLE_CODES = new Set([
+  "AUTH_TOKEN_MISSING",
+  "AUTH_TOKEN_EXPIRED",
+  "AUTH_TOKEN_INVALID",
+]);
+
+let pendingRefresh: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  if (!pendingRefresh) {
+    pendingRefresh = execute("/auth/refresh", { method: "POST" })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        pendingRefresh = null;
+      });
+  }
+  return pendingRefresh;
+}
+
+async function errorCodeOf(response: Response) {
+  try {
+    const data: unknown = await response.clone().json();
+    const error = isRecord(data) && isRecord(data.error) ? data.error : undefined;
+    return typeof error?.code === "string" ? error.code : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Executa e, se a sessão expirou, renova e repete uma vez (sem laços). */
+async function executeWithSession(path: string, options: ApiRequestOptions) {
+  const response = await execute(path, options);
+  if (response.status !== 401 || isAuthEndpoint(path)) return response;
+
+  const code = await errorCodeOf(response);
+  if (!code || !RENEWABLE_CODES.has(code)) return response;
+
+  const renewed = await refreshSession();
+  if (!renewed) return response;
+
+  return execute(path, options);
+}
+
 function throwApiError(path: string, response: Response, data: unknown): never {
   const errorBody = isRecord(data) ? data : undefined;
   const errorData = isRecord(errorBody?.error) ? errorBody.error : undefined;
@@ -110,11 +174,7 @@ function throwApiError(path: string, response: Response, data: unknown): never {
   const code =
     typeof errorData?.code === "string" ? errorData.code : "UNKNOWN_ERROR";
 
-  const normalizedPath = path.split("?")[0].replace(/\/+$/, "");
-  const isAuthEndpoint =
-    normalizedPath === "/auth/login" || normalizedPath === "/auth/logout";
-
-  if (response.status === 401 && !isAuthEndpoint) {
+  if (response.status === 401 && !isAuthEndpoint(path)) {
     notifySessionExpired();
   }
 
@@ -162,9 +222,11 @@ async function request<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const response = await execute(path, options);
+  const response = await executeWithSession(path, options);
+  const isWrite = options.method !== undefined && options.method !== "GET";
 
   if (response.status === 204) {
+    if (isWrite && !isAuthEndpoint(path)) notifyDataChanged();
     return undefined as T;
   }
 
@@ -174,6 +236,7 @@ async function request<T>(
     throwApiError(path, response, data);
   }
 
+  if (isWrite && !isAuthEndpoint(path)) notifyDataChanged();
   return data as T;
 }
 
@@ -181,7 +244,7 @@ async function requestBlob(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiBlob> {
-  const response = await execute(path, options);
+  const response = await executeWithSession(path, options);
 
   if (!response.ok) {
     const data = await parseResponseBody(response);

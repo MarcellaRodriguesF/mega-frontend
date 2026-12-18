@@ -24,6 +24,8 @@ interface UserFormProps {
   isLoading?: boolean;
   user?: User | null;
   profiles: AccessProfile[];
+  /** Edição do próprio usuário: perfil e status ficam bloqueados (regra do backend). */
+  isSelf?: boolean;
 }
 
 export default function UserForm({
@@ -31,6 +33,7 @@ export default function UserForm({
   isLoading = false,
   user,
   profiles,
+  isSelf = false,
 }: UserFormProps) {
   const isEditing = Boolean(user);
 
@@ -180,7 +183,7 @@ export default function UserForm({
               name={field.name}
               error={errors.accessProfileId?.message}
               required
-              disabled={isLoading}
+              disabled={isLoading || isSelf}
             />
           )}
         />
@@ -199,11 +202,16 @@ export default function UserForm({
                 name={field.name}
                 error={errors.status?.message}
                 required
-                disabled={isLoading}
+                disabled={isLoading || isSelf}
               />
             )}
           />
         )}
+        {isSelf ? (
+          <p className={styles.note}>
+            Você não pode alterar o próprio perfil de acesso ou status. Peça a outro administrador.
+          </p>
+        ) : null}
       </FormSection>
     </form>
   );

@@ -72,6 +72,8 @@ type DrawerMode =
   | "activity"
   | "editActivity"
   | "link"
+  | "complete"
+  | "cancel"
   | null;
 type Confirmation =
   | { kind: "stage"; stage: ImplementationStage }
@@ -153,6 +155,7 @@ export default function ImplementationDetailsPage({
   const canPlanActivities = hasPermission(PERMISSIONS.ACTIVITIES_PLAN);
   const canLinkActivity = hasPermission(PERMISSIONS.ACTIVITIES_LINK);
   const canCancel = hasPermission(PERMISSIONS.IMPLEMENTATIONS_CANCEL);
+  const canCompleteImplementation = hasPermission(PERMISSIONS.IMPLEMENTATIONS_COMPLETE);
   const canUpdateImplementation = hasPermission(
     PERMISSIONS.IMPLEMENTATIONS_UPDATE,
   );
@@ -191,6 +194,7 @@ export default function ImplementationDetailsPage({
   const [receiptReason, setReceiptReason] = useState("");
   const [forecastDate, setForecastDate] = useState("");
   const [forecastReason, setForecastReason] = useState("");
+  const [cancelReason, setCancelReason] = useState("");
   const [stageName, setStageName] = useState("");
   const [stageDescription, setStageDescription] = useState("");
   const [stagePlannedStartAt, setStagePlannedStartAt] = useState("");
@@ -356,6 +360,35 @@ export default function ImplementationDetailsPage({
     }
   }
 
+  async function completeImplementation() {
+    try {
+      setBusy(true);
+      await implementationsApi.complete(id);
+      setDrawer(null);
+      toast.success("Implantação concluída. O registro ficou no histórico.");
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error, "Não foi possível concluir a implantação."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelImplementation() {
+    try {
+      setBusy(true);
+      await implementationsApi.cancel(id, cancelReason.trim() || undefined);
+      setDrawer(null);
+      setCancelReason("");
+      toast.success("Implantação cancelada. O registro ficou no histórico.");
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error, "Não foi possível cancelar a implantação."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveStage() {
     if (!stageName.trim()) return;
     try {
@@ -509,9 +542,10 @@ export default function ImplementationDetailsPage({
       label: stage.name,
     })),
   ];
-  const planningAvailable = !["WAITING_ASSIGNMENT", "WAITING_RECEIPT"].includes(
-    implementation.status,
-  );
+  // Regras de estado vêm do backend (Entrega 4): aguardando passagem ou encerrada bloqueia planejamento.
+  const lifecycle = implementation.lifecycle;
+  const planningAvailable = lifecycle.operations.PLANNING.allowed;
+  const completionAction = lifecycle.operations.COMPLETE;
   const canManageStagesNow = canManageStages && planningAvailable;
   const canCreateActivityNow = canCreateActivity && planningAvailable;
   const canUpdateActivityNow = canUpdateActivity && planningAvailable;
@@ -536,7 +570,7 @@ export default function ImplementationDetailsPage({
 
   const summaryActions = (
     <>
-      {canUpdateImplementation ? (
+      {canUpdateImplementation && lifecycle.operations.EDIT_DATA.allowed ? (
         <Button
           variant="outline"
           text="Editar"
@@ -548,12 +582,23 @@ export default function ImplementationDetailsPage({
           }}
         />
       ) : null}
-      {canCancel && implementation.status !== "CANCELLED" ? (
+      {canCompleteImplementation && implementation.status === "IN_PROGRESS" ? (
+        <Button
+          text="Concluir implantação"
+          disabled={busy || !completionAction.allowed}
+          title={completionAction.reason ?? undefined}
+          onClick={() => setDrawer("complete")}
+        />
+      ) : null}
+      {canCancel && lifecycle.operations.CANCEL.allowed ? (
         <Button
           variant="outline"
           text="Cancelar implantação"
           disabled={busy}
-          onClick={() => setConfirmation({ kind: "cancel" })}
+          onClick={() => {
+            setCancelReason("");
+            setDrawer("cancel");
+          }}
         />
       ) : null}
     </>
@@ -591,7 +636,7 @@ export default function ImplementationDetailsPage({
           display="grid"
           actions={
             <div className={styles.headerActions}>
-              {canAssignResponsible ? (
+              {canAssignResponsible && lifecycle.operations.ASSIGN_RESPONSIBLE.allowed ? (
                 <Button
                   variant="outline"
                   text={
@@ -623,7 +668,8 @@ export default function ImplementationDetailsPage({
                 />
               ) : null}
               {hasPermission(PERMISSIONS.IMPLEMENTATIONS_UPDATE) &&
-              planningAvailable ? (
+              planningAvailable &&
+              lifecycle.operations.REVISE_FORECAST.allowed ? (
                 <Button
                   variant="outline"
                   text="Revisar previsão"
@@ -891,10 +937,21 @@ export default function ImplementationDetailsPage({
                 title={
                   implementation.status === "WAITING_ASSIGNMENT"
                     ? "Aguardando responsável"
-                    : "Aguardando confirmação de recebimento"
+                    : implementation.status === "WAITING_RECEIPT"
+                      ? "Aguardando confirmação de recebimento"
+                      : implementation.status === "COMPLETED"
+                        ? "Implantação concluída"
+                        : "Implantação cancelada"
                 }
-                description="O planejamento e a execução serão liberados após a confirmação de recebimento."
+                description={
+                  lifecycle.terminal
+                    ? "Etapas, atividades e histórico continuam disponíveis para consulta, mas não podem mais ser alterados."
+                    : "O planejamento e a execução serão liberados após a confirmação de recebimento."
+                }
               />
+            ) : null}
+            {canCompleteImplementation && implementation.status === "IN_PROGRESS" && !completionAction.allowed && completionAction.reason ? (
+              <p className={styles.lifecycleNotice}>Para concluir a implantação: {completionAction.reason}</p>
             ) : null}
             <Card
               title="Etapas e atividades"
@@ -980,6 +1037,8 @@ export default function ImplementationDetailsPage({
                               {stage.activities.length === 1
                                 ? "atividade"
                                 : "atividades"}
+                              {stage.startedAt ? ` · início ${formatDate(stage.startedAt)}` : ""}
+                              {stage.completedAt ? ` · conclusão ${formatDate(stage.completedAt)}` : ""}
                             </span>
                             <span className={styles.stageProgress}>
                               {getProgress(stage.activities)}%
@@ -1164,6 +1223,7 @@ export default function ImplementationDetailsPage({
           <ImplementationDocuments
             implementationId={id}
             canManage={canManageImplementationDocuments}
+            canDelete={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_DELETE.allowed}
           />
         ) : null}
 
@@ -1266,7 +1326,11 @@ export default function ImplementationDetailsPage({
               text={
                 busy
                   ? "Salvando..."
-                  : drawer === "responsible"
+                  : drawer === "complete"
+                    ? "Concluir implantação"
+                    : drawer === "cancel"
+                      ? "Cancelar implantação"
+                      : drawer === "responsible"
                     ? "Atribuir responsável"
                     : drawer === "receiveOverride"
                       ? "Confirmar recebimento"
@@ -1295,7 +1359,11 @@ export default function ImplementationDetailsPage({
                 (drawer === "forecast" && !forecastReason.trim())
               }
               onClick={
-                drawer === "implementation"
+                drawer === "complete"
+                  ? completeImplementation
+                  : drawer === "cancel"
+                    ? cancelImplementation
+                    : drawer === "implementation"
                   ? saveImplementation
                   : drawer === "responsible"
                     ? saveResponsible
@@ -1313,6 +1381,29 @@ export default function ImplementationDetailsPage({
           </div>
         }
       >
+        {drawer === "complete" ? (
+          <FormSection isContentGrid={false}>
+            <p className={styles.lifecycleNotice}>
+              A implantação será marcada como concluída com a data e hora atuais, e as etapas
+              ainda abertas serão encerradas. Depois disso, etapas, atividades, previsão e
+              dados não poderão mais ser alterados. Esta ação não pode ser desfeita pela plataforma.
+            </p>
+          </FormSection>
+        ) : null}
+        {drawer === "cancel" ? (
+          <FormSection isContentGrid={false}>
+            <p className={styles.lifecycleNotice}>
+              A implantação será cancelada e não poderá ser reativada pela plataforma. As
+              atividades deixam de poder ser iniciadas ou concluídas; o histórico continua disponível.
+            </p>
+            <Textarea
+              label="Motivo do cancelamento (opcional)"
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+              maxLength={2000}
+            />
+          </FormSection>
+        ) : null}
         {drawer === "implementation" ? (
           <FormSection isContentGrid={false}>
             <Input
@@ -1553,6 +1644,10 @@ function drawerTitle(drawer: DrawerMode) {
       return "Editar atividade";
     case "link":
       return "Vincular atividade existente";
+    case "complete":
+      return "Concluir implantação";
+    case "cancel":
+      return "Cancelar implantação";
     default:
       return "";
   }
@@ -1567,6 +1662,7 @@ function drawerValid(
 ) {
   if (drawer === "responsible" || drawer === "receiveOverride") return true;
   if (drawer === "forecast") return true;
+  if (drawer === "complete" || drawer === "cancel") return true;
   if (drawer === "implementation") return Boolean(implementationName.trim());
   if (drawer === "stage" || drawer === "editStage")
     return Boolean(stageName.trim());

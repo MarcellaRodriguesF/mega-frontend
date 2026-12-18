@@ -194,9 +194,15 @@ function ActivityDetailsContent({
   // Mesma regra do backend: edição e planejamento exigem a implantação recebida.
   const awaitingHandoff = activity.implementation?.status === "WAITING_ASSIGNMENT" ||
     activity.implementation?.status === "WAITING_RECEIPT";
+  // Implantação encerrada (Entrega 4): consulta e histórico seguem disponíveis; alterações não.
+  const implementationClosed =
+    activity.implementation?.status === "COMPLETED" || activity.implementation?.status === "CANCELLED";
   const editBlockedReason = awaitingHandoff
     ? "A implantação precisa ser recebida antes de editar ou planejar a atividade."
-    : undefined;
+    : implementationClosed
+      ? `A implantação está ${activity.implementation?.status === "COMPLETED" ? "concluída" : "cancelada"}: a atividade não pode mais ser alterada.`
+      : undefined;
+  const canChangeAssignments = canAssign && !implementationClosed;
   const editButton = (label: string, mode: ActivityEditMode) => (
     <Button
       variant="outline"
@@ -357,7 +363,7 @@ function ActivityDetailsContent({
                   label={roleLabel[assignment.role]}
                   color={assignment.role === "SUPERVISOR" ? "purple" : "blue"}
                 />
-                {canAssign ? (
+                {canChangeAssignments ? (
                   <Button
                     variant="outline"
                     text="Remover atribuição"
@@ -375,7 +381,7 @@ function ActivityDetailsContent({
             ))}
           </div>
         )}
-        {canAssign ? (
+        {canChangeAssignments ? (
           <div className={styles.assignForm}>
             <Select
               label="Usuário"
@@ -483,7 +489,7 @@ function ActivityDetailsContent({
         </div>
       </Card>
 
-      {canLink ? (
+      {canLink && !implementationClosed ? (
         <details className={styles.secondaryActions}>
           <summary>
             {activity.independent

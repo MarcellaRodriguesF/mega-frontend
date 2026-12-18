@@ -8,6 +8,13 @@ import { ApiError } from "@/services/api/api-client";
 import styles from "./login.module.css";
 import { getApiErrorMessage } from "@/services/api/error-messages";
 
+/** Destino após o login: só caminhos internos (evita redirecionamento para outro site). */
+function safeNextPath() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\") || next.startsWith("/login")) return null;
+  return next;
+}
+
 export default function LoginForm() {
   const router = useRouter();
 
@@ -30,7 +37,7 @@ export default function LoginForm() {
     try {
       await authApi.login({ email, password });
 
-      router.replace("/dashboard");
+      router.replace(safeNextPath() ?? "/dashboard");
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {

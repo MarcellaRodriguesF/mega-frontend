@@ -205,7 +205,7 @@ export default function AccessProfileDetailsPage() {
         title: "Perfil atualizado!",
       });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
+      if (error instanceof ApiError && error.status === 403 && error.code === "FORBIDDEN") {
         setIsForbidden(true);
         return;
       }
@@ -268,7 +268,7 @@ export default function AccessProfileDetailsPage() {
       });
       closeDrawer();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
+      if (error instanceof ApiError && error.status === 403 && error.code === "FORBIDDEN") {
         setIsForbidden(true);
         return;
       }

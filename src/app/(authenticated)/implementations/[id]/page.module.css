@@ -19,8 +19,20 @@
   gap: var(--spacing-4);
 }
 
+.deadlines {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-4);
+}
+
 .metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.column {
+  display: grid;
+  align-content: start;
+  gap: var(--section-gap);
+  min-width: 0;
 }
 
 .sections {
@@ -37,17 +49,11 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.progressSummary {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: var(--spacing-2) var(--spacing-4);
-}
-
-.progressSummary progress {
-  grid-column: 1 / -1;
+.metricProgress {
+  display: block;
   width: 100%;
-  height: 10px;
+  height: 8px;
+  margin-top: var(--spacing-3);
   accent-color: var(--color-primary);
 }
 .stages {
@@ -179,6 +185,7 @@
   }
 
   .facts,
+  .deadlines,
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

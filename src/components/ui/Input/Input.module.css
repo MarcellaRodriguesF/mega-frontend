@@ -114,3 +114,11 @@
 .helperText.success {
   color: var(--color-success);
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .passwordToggle {
+    width: 44px;
+    height: 44px;
+  }
+}

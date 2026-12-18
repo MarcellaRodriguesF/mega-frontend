@@ -103,3 +103,21 @@
     gap: 4px;
   }
 }
+
+/* Tema escuro: o logotipo (verde e vermelho sobre transparente) some no fundo
+   verde-escuro. Uma placa clara preserva o logotipo original, sem recolorir. */
+:global([data-theme="dark"]) .logoContainer {
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-brand-white);
+  box-sizing: content-box;
+}
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .menuButton {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import styles from "./Modal.module.css";
 
 interface ModalProps {
@@ -26,6 +27,8 @@ export default function Modal({
   onConfirm,
   onClose,
 }: ModalProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(open);
+
   useEffect(() => {
     if (!open) return;
 
@@ -54,6 +57,8 @@ export default function Modal({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={styles.modal}
         role="alertdialog"
         aria-modal="true"

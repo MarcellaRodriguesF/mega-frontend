@@ -46,3 +46,12 @@
     justify-content: flex-start;
   }
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .action > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

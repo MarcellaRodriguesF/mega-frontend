@@ -1,5 +1,6 @@
 import Card from "@/components/ui/Card/Card";
 import InfoField from "@/components/ui/InfoField/InfoField";
+import { getUnitTypeLabel } from "@/constants/enums/units/unit-type.enum";
 
 import type {
   ActiveConnectivity,
@@ -56,7 +57,10 @@ export default function UnitContextCard({
       >
         <InfoField label="Cliente" value={unit?.company.tradeName} />
         <InfoField label="Unidade" value={unit?.name ?? capturedName} />
-        <InfoField label="Tipo" value={unit?.type} />
+        <InfoField
+          label="Tipo"
+          value={unit?.type ? getUnitTypeLabel(unit.type) : null}
+        />
         <InfoField label="Endereço" value={formatAddress(unit?.address ?? null)} />
       </Card>
 

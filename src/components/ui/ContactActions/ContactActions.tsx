@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { WhatsappLogo, Phone, X } from "@phosphor-icons/react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import styles from "./ContactActions.module.css";
 
 interface ContactActionsProps {
@@ -11,6 +12,9 @@ interface ContactActionsProps {
 
 export default function ContactActions({ label, phone }: ContactActionsProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const dialogRef = useDialogFocus<HTMLDivElement>(isOpen, () =>
+    setIsOpen(false),
+  );
 
   const normalizedPhone = phone?.replace(/\D/g, "");
 
@@ -34,6 +38,8 @@ export default function ContactActions({ label, phone }: ContactActionsProps) {
       {isOpen && hasPhone && (
         <div className={styles.overlay} onClick={() => setIsOpen(false)}>
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             className={styles.modal}
             role="dialog"
             aria-modal="true"

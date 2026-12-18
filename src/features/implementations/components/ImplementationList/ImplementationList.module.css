@@ -207,7 +207,7 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
   background: var(--color-primary);
-  color: var(--color-brand-white);
+  color: var(--color-on-primary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
@@ -346,5 +346,22 @@
   .pager {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .actionMenu summary {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .actionMenuItems a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

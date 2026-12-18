@@ -45,7 +45,7 @@
 }
 .menuItems button:hover,
 .menuItems button:focus-visible {
-  background: #f1f5f9;
+  background: var(--color-muted-surface);
 }
 .menuItems button:disabled {
   opacity: 0.55;

@@ -10,3 +10,12 @@
 .issues ul { margin: .4rem 0; padding-left: 1.25rem; }
 .success { display: grid; gap: .2rem; padding: .75rem; border-radius: .5rem; background: var(--color-success-surface, #eaf5ee); color: var(--color-success-text, #21643b); font-size: .875rem; }
 @media (max-width: 640px) { .heading { flex-direction: column; } }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .heading > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

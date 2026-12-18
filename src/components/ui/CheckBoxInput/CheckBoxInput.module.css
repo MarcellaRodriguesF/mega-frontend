@@ -96,3 +96,11 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .label {
+    min-height: 44px;
+    align-items: center;
+  }
+}

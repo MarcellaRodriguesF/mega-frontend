@@ -1,4 +1,20 @@
+/* O login tem arte própria (fundo claro ilustrado): usa a paleta clara nos dois
+   temas, inclusive para os campos compartilhados (Input/Button) dentro dele. */
 .page {
+  color-scheme: light;
+  --color-text: color-mix(in srgb, var(--color-brand-black) 86%, var(--color-brand-dark));
+  --color-text-secondary: color-mix(in srgb, var(--color-text) 68%, transparent);
+  --color-surface: var(--color-brand-white);
+  --color-surface-elevated: var(--color-brand-white);
+  --color-input-background: #ffffff;
+  --color-border: color-mix(in srgb, var(--color-brand-dark) 16%, transparent);
+  --color-muted-surface: color-mix(in srgb, var(--color-brand-dark) 5%, var(--color-brand-white));
+  --color-primary: var(--color-brand-primary);
+  --color-primary-hover: var(--color-brand-dark);
+  --color-primary-active: var(--color-brand-dark);
+  --color-on-primary: var(--color-brand-white);
+  --color-error: #b42318;
+  --color-focus-ring: color-mix(in srgb, var(--color-brand-support) 35%, transparent);
   --ink: #053229;
   --ink-soft: #3d6554;
   --card: #ffffff;

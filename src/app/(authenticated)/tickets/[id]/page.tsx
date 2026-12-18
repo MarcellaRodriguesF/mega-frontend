@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { use, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -261,6 +262,12 @@ export default function TicketDetailsPage({
   const [statusBusy, setStatusBusy] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const statusDialogRef = useDialogFocus<HTMLElement>(
+    statusConfirmation !== null,
+    () => {
+      if (!statusBusy) setStatusConfirmation(null);
+    },
+  );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const statusWriteLock = useRef(false);
@@ -791,6 +798,8 @@ export default function TicketDetailsPage({
       {statusConfirmation ? (
         <div className={styles.confirmOverlay}>
           <section
+            ref={statusDialogRef}
+            tabIndex={-1}
             className={styles.confirmDialog}
             role="dialog"
             aria-modal="true"

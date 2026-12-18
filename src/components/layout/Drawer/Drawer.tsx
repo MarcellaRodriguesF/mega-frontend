@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { X } from "@phosphor-icons/react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import styles from "./Drawer.module.css";
 
 interface DrawerProps {
@@ -22,6 +23,8 @@ export default function Drawer({
   children,
   footer,
 }: DrawerProps) {
+  const dialogRef = useDialogFocus<HTMLElement>(open);
+
   useEffect(() => {
     if (!open) return;
 
@@ -43,6 +46,8 @@ export default function Drawer({
   return (
     <div className={styles.overlay} onMouseDown={onClose}>
       <aside
+        ref={dialogRef}
+        tabIndex={-1}
         className={styles.drawer}
         role="dialog"
         aria-modal="true"

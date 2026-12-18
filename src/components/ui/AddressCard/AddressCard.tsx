@@ -89,8 +89,10 @@ export default function AddressCard({
               target="_blank"
               rel="noopener noreferrer"
               className={styles.mapButton}
+              aria-label="Abrir endereço no mapa (nova aba)"
+              title="Abrir no mapa"
             >
-              <ArrowSquareOutIcon size={20} weight="bold" />
+              <ArrowSquareOutIcon size={20} weight="bold" aria-hidden="true" />
             </a>
           )}
 

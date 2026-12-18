@@ -36,6 +36,34 @@
     var(--color-brand-dark) 5%,
     var(--color-brand-white)
   );
+  /* Texto sobre a cor primária: branco no tema claro; no escuro o primário é
+     verde claro, então o texto passa a verde-escuro (contraste AA). */
+  --color-on-primary: var(--color-brand-white);
+
+  /* Apelidos usados por componentes antigos e que não existiam: sem eles o
+     valor de reserva era uma cor clara fixa e o tema escuro não chegava. */
+  --foreground: var(--color-text);
+  --text-primary: var(--color-text);
+  --color-text-primary: var(--color-text);
+  --muted-foreground: var(--color-text-secondary);
+  --text-secondary: var(--color-text-secondary);
+  --border: var(--color-border);
+  --border-color: var(--color-border);
+  --background: var(--color-background);
+  --surface: var(--color-surface);
+  --card-background: var(--color-surface-elevated);
+  --color-surface-secondary: var(--color-muted-surface);
+  --color-surface-subtle: var(--color-muted-surface);
+  --hover-background: var(--color-muted-surface);
+  --primary-color: var(--color-primary);
+  --primary-color-hover: var(--color-primary-hover);
+  --color-danger: var(--color-error);
+  --color-danger-light: color-mix(in srgb, var(--color-error) 12%, var(--color-surface));
+  --color-info: var(--color-information);
+  --color-success-text: var(--color-status-green);
+  --color-success-surface: var(--color-status-green-bg);
+  --sidebar-expanded-width: 260px;
+  --sidebar-collapsed-width: 76px;
   /* Usado pela DataTable e outros componentes; não existia (cabeçalho ficava sem fundo). */
   --color-background-secondary: var(--color-muted-surface);
   --color-sidebar: var(--color-surface);
@@ -190,7 +218,7 @@ textarea {
 @media (max-width: 767px), (pointer: coarse) {
   :root {
     --control-height: 44px;
-    --control-height-sm: 40px;
+    --control-height-sm: 44px;
   }
 }
 
@@ -284,9 +312,11 @@ textarea {
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --color-on-primary: var(--color-brand-dark);
   --color-primary: var(--color-brand-support);
-  --color-primary-hover: var(--color-brand-primary);
-  --color-primary-active: var(--color-brand-primary);
+  /* Hover clareia (texto escuro continua legível sobre o verde). */
+  --color-primary-hover: color-mix(in srgb, var(--color-brand-support) 80%, var(--color-brand-white));
+  --color-primary-active: color-mix(in srgb, var(--color-brand-support) 70%, var(--color-brand-white));
   --color-background: var(--color-brand-dark);
   --color-surface: color-mix(
     in srgb,

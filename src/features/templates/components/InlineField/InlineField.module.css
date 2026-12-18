@@ -60,3 +60,10 @@
   color: var(--color-error);
   font-size: 12px;
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .display {
+    min-height: 44px;
+  }
+}

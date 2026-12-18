@@ -172,3 +172,11 @@
     padding: 2px;
   }
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .profileButton {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

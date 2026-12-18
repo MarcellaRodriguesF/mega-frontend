@@ -1,5 +1,6 @@
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -156,6 +157,9 @@ export default function TicketsPage() {
     openedTo: "",
   });
   const [importOpen, setImportOpen] = useState(false);
+  const importDialogRef = useDialogFocus<HTMLElement>(importOpen, () =>
+    setImportOpen(false),
+  );
   const [importFile, setImportFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<
     Awaited<ReturnType<typeof ticketsApi.previewImport>>["data"] | null
@@ -897,6 +901,8 @@ export default function TicketsPage() {
       {importOpen ? (
         <div className={styles.overlay} role="presentation">
           <section
+            ref={importDialogRef}
+            tabIndex={-1}
             className={styles.dialog}
             role="dialog"
             aria-modal="true"

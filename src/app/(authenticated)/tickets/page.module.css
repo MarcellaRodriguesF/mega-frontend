@@ -78,7 +78,7 @@
 }
 .menuItems button:hover,
 .menuItems button:focus-visible {
-  background: #f1f5f9;
+  background: var(--color-muted-surface);
 }
 .dashboardToolbar {
   justify-content: space-between;
@@ -170,7 +170,7 @@
 }
 .menuItems button:hover,
 .menuItems button:focus-visible {
-  background: #f1f5f9;
+  background: var(--color-muted-surface);
 }
 .srOnly {
   position: absolute;
@@ -223,7 +223,7 @@
   height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
-  background: #e8eef2;
+  background: var(--color-muted-surface);
 }
 .barTrack span {
   display: block;
@@ -299,7 +299,7 @@
 }
 .fileLabel input {
   padding: 0.75rem;
-  border: 1px dashed #94a3b8;
+  border: 1px dashed var(--color-border);
   border-radius: 0.5rem;
 }
 .previewSummary {
@@ -309,7 +309,7 @@
 }
 .previewSummary span {
   padding: 0.35rem 0.65rem;
-  background: #f1f5f9;
+  background: var(--color-muted-surface);
   border-radius: 999px;
 }
 .mappingGrid {
@@ -321,15 +321,15 @@
 .invalidLine {
   padding: 0.55rem 0.7rem;
   border-radius: 0.5rem;
-  background: #f0fdf4;
+  background: var(--color-status-green-bg);
 }
 .invalidLine {
-  background: #fff7ed;
+  background: var(--color-status-yellow-bg);
 }
 .validLine small,
 .invalidLine small {
   display: block;
-  color: #9a3412;
+  color: var(--color-status-yellow);
 }
 .confirmValid {
   display: flex;
@@ -355,7 +355,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border);
 }
 .detailGrid {
   display: grid;
@@ -418,7 +418,7 @@
 }
 .detailGrid small,
 .events p {
-  color: #64748b;
+  color: var(--color-text-secondary);
 }
 .detailGrid strong {
   overflow-wrap: anywhere;
@@ -439,8 +439,8 @@
 }
 .events article {
   padding: 0.75rem;
-  border-left: 3px solid #21815a;
-  background: #f8fafc;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-muted-surface);
 }
 .events p {
   margin: 0.25rem 0;
@@ -461,7 +461,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.4rem 0;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border);
 }
 .breakdownRow span {
   overflow-wrap: anywhere;
@@ -531,5 +531,17 @@
   }
   .dateGroup {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .menu summary {
+    width: 44px;
+    height: 44px;
+  }
+  
+  .menuItems button {
+    min-height: 44px;
   }
 }

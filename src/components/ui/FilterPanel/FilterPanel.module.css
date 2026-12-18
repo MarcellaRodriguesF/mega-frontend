@@ -33,7 +33,7 @@
   padding: 1px 6px;
   border-radius: var(--radius-full);
   background: var(--color-primary);
-  color: var(--color-brand-white);
+  color: var(--color-on-primary);
   font-size: var(--font-size-xs);
   text-align: center;
 }

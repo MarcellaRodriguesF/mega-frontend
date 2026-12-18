@@ -107,6 +107,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <div className={styles.appShell}>
+      <a href="#conteudo-principal" className={styles.skipLink}>
+        Pular para o conteúdo
+      </a>
+
       <Sidebar
         collapsed={isCollapsed}
         mobileMenuOpen={isMobileOpen}
@@ -127,7 +131,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
           sidebarCollapsed={isCollapsed}
         />
 
-        <div className={styles.main}>{children}</div>
+        <div id="conteudo-principal" className={styles.main} tabIndex={-1}>
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -36,3 +36,11 @@
   .row { grid-template-columns: 9rem var(--timeline-width, 500px); gap: .5rem; }
   .activity { align-items: flex-start; }
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .stageToggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

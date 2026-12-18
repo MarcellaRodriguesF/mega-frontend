@@ -190,3 +190,17 @@
     border-top: 1px solid var(--color-border);
   }
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  .orderButton {
+    min-height: 44px;
+  }
+}

@@ -635,7 +635,7 @@ export default function ImplementationDetailsPage({
 
         <Card
           title="Dados principais"
-          display="grid"
+          display="default"
           actions={
             <div className={styles.headerActions}>
               {canAssignResponsible && lifecycle.operations.ASSIGN_RESPONSIBLE.allowed ? (
@@ -669,28 +669,14 @@ export default function ImplementationDetailsPage({
                   }}
                 />
               ) : null}
-              {hasPermission(PERMISSIONS.IMPLEMENTATIONS_UPDATE) &&
-              planningAvailable &&
-              lifecycle.operations.REVISE_FORECAST.allowed ? (
-                <Button
-                  variant="outline"
-                  text="Revisar previsão"
-                  onClick={() => {
-                    setForecastDate(
-                      implementation.currentExpectedCompletionAt?.slice(
-                        0,
-                        10,
-                      ) ?? "",
-                    );
-                    setForecastReason("");
-                    setDrawer("forecast");
-                  }}
-                />
-              ) : null}
             </div>
           }
         >
           <InfoCardGrid className={styles.facts}>
+            <InfoField
+              label="Cliente"
+              value={implementation.captured.companyTradeName}
+            />
             <InfoField
               label="Unidade"
               value={implementation.captured.unitName}
@@ -699,18 +685,12 @@ export default function ImplementationDetailsPage({
               <InfoField label="Localização" value={location} />
             ) : null}
             <InfoField
-              label="Data de início"
-              value={formatDate(implementation.startedAt)}
+              label="Provedor no início"
+              value={implementation.captured.initialProvider?.name}
             />
             <InfoField
-              label="Previsão original de conclusão"
-              value={formatDateOnly(
-                implementation.originalExpectedCompletionAt,
-              )}
-            />
-            <InfoField
-              label="Previsão operacional atual"
-              value={formatDateOnly(implementation.currentExpectedCompletionAt)}
+              label="Template"
+              value={implementation.template?.name}
             />
             <InfoField
               label="Responsável"
@@ -732,6 +712,52 @@ export default function ImplementationDetailsPage({
             ) : null}
           </InfoCardGrid>
         </Card>
+
+        <Card
+          title="Prazos"
+          icon={<CalendarBlank size={20} />}
+          display="default"
+          actions={
+            hasPermission(PERMISSIONS.IMPLEMENTATIONS_UPDATE) &&
+            planningAvailable &&
+            lifecycle.operations.REVISE_FORECAST.allowed ? (
+              <Button
+                variant="outline"
+                text="Revisar previsão"
+                onClick={() => {
+                  setForecastDate(
+                    implementation.currentExpectedCompletionAt?.slice(0, 10) ??
+                      "",
+                  );
+                  setForecastReason("");
+                  setDrawer("forecast");
+                }}
+              />
+            ) : undefined
+          }
+        >
+          <InfoCardGrid className={styles.deadlines}>
+            <InfoField
+              label="Data de início"
+              value={formatDate(implementation.startedAt)}
+            />
+            <InfoField
+              label="Previsão original de conclusão"
+              value={formatDateOnly(
+                implementation.originalExpectedCompletionAt,
+              )}
+            />
+            <InfoField
+              label="Previsão operacional atual"
+              value={formatDateOnly(implementation.currentExpectedCompletionAt)}
+            />
+            <InfoField
+              label="Conclusão efetiva"
+              value={formatDate(implementation.completedAt)}
+            />
+          </InfoCardGrid>
+        </Card>
+
         {implementation.commercialNotes ? (
           <Card title="Observações comerciais">
             <p>{implementation.commercialNotes}</p>
@@ -748,6 +774,12 @@ export default function ImplementationDetailsPage({
             <span>
               {completedActivities} de {activities.length} atividades concluídas
             </span>
+            <progress
+              className={styles.metricProgress}
+              value={completion}
+              max={100}
+              aria-label="Progresso da implantação"
+            />
           </Card>
           <Card
             title="Etapas"
@@ -776,163 +808,104 @@ export default function ImplementationDetailsPage({
         />
 
         {tab === "overview" ? (
-          <div className={styles.sections} role="tabpanel" id="panel-overview">
-            <Card title="Andamento da implantação" display="default">
-              <div className={styles.progressSummary}>
-                <strong className={styles.metricValue}>{completion}%</strong>
-                <span>
-                  {completedActivities} de {activities.length} atividades
-                  concluídas
-                </span>
-                <progress
-                  value={completion}
-                  max={100}
-                  aria-label="Progresso da implantação"
-                />
-              </div>
-            </Card>
-            <Card
-              title="Informações gerais"
-              icon={<SquaresFour size={20} />}
-              display="default"
-            >
-              <InfoCardGrid>
-                <InfoField
-                  label="Cliente"
-                  value={implementation.captured.companyTradeName}
-                />
-                <InfoField
-                  label="Unidade"
-                  value={implementation.captured.unitName}
-                />
-                <InfoField
-                  label="Provedor"
-                  value={implementation.captured.initialProvider?.name}
-                />
-                <InfoField
-                  label="Responsável"
-                  value={implementation.responsible?.name || "Não informado"}
-                />
-                <InfoField
-                  label="Template"
-                  value={implementation.template?.name}
-                />
-              </InfoCardGrid>
-            </Card>
+          <div
+            className={styles.sections}
+            role="tabpanel"
+            id="panel-overview"
+            aria-labelledby="tab-overview"
+          >
             {implementation.unit ? (
               <UnitContextCard
                 unit={implementation.unit}
                 capturedName={implementation.captured.unitName}
-                initialProviderName={
-                  implementation.captured.initialProvider?.name
-                }
               />
             ) : null}
-            <Card
-              title="Cronograma"
-              icon={<CalendarBlank size={20} />}
-              display="default"
-            >
-              <InfoCardGrid>
-                <InfoField
-                  label="Data de início"
-                  value={formatDate(implementation.startedAt)}
-                />
-                <InfoField
-                  label="Previsão de conclusão"
-                  value={formatDateOnly(
-                    implementation.currentExpectedCompletionAt,
-                  )}
-                />
-                <InfoField
-                  label="Conclusão efetiva"
-                  value={formatDate(implementation.completedAt)}
-                />
-                <InfoField
-                  label="Situação atual"
-                  value={ImplementationStatusLabel(implementation.status)}
-                />
-              </InfoCardGrid>
-            </Card>
-            <Card
-              title="Etapas"
-              display="default"
-              actions={
-                canManageStagesNow ? (
+            <div className={styles.column}>
+              <Card
+                title="Etapas"
+                display="default"
+                actions={
+                  canManageStagesNow ? (
+                    <Button
+                      variant="outline"
+                      text={
+                        <>
+                          <Plus size={16} /> Adicionar etapa
+                        </>
+                      }
+                      onClick={() => {
+                        setEditingStage(null);
+                        setStageName("");
+                        setStageDescription("");
+                        setStagePlannedStartAt("");
+                        setStagePlannedEndAt("");
+                        setDrawer("stage");
+                      }}
+                    />
+                  ) : undefined
+                }
+              >
+                {implementation.stages.length ? (
+                  <List
+                    items={implementation.stages}
+                    keyExtractor={(stage) => stage.id}
+                    getItem={(stage) => ({
+                      title: stage.name,
+                      subtitle: `${getProgress(stage.activities)}% · ${ImplementationWorkStatusLabel(stage.status)}`,
+                      description: `${stage.activities.length} ${stage.activities.length === 1 ? "atividade" : "atividades"}`,
+                    })}
+                  />
+                ) : (
+                  <PageState
+                    type="empty"
+                    title="Nenhuma etapa cadastrada"
+                    description="Adicione uma etapa para organizar as atividades desta implantação."
+                    action={
+                      canManageStagesNow
+                        ? {
+                            label: "Criar primeira etapa",
+                            onClick: () => {
+                              setStageName("");
+                              setDrawer("stage");
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+              </Card>
+              <Card
+                title="Últimas atualizações"
+                display="default"
+                actions={
                   <Button
                     variant="outline"
-                    text={
-                      <>
-                        <Plus size={16} /> Adicionar etapa
-                      </>
-                    }
-                    onClick={() => {
-                      setEditingStage(null);
-                      setStageName("");
-                      setStageDescription("");
-                      setStagePlannedStartAt("");
-                      setStagePlannedEndAt("");
-                      setDrawer("stage");
-                    }}
+                    text="Ver histórico"
+                    onClick={() => setTab("history")}
                   />
-                ) : undefined
-              }
-            >
-              {implementation.stages.length ? (
+                }
+              >
                 <List
-                  items={implementation.stages}
-                  keyExtractor={(stage) => stage.id}
-                  getItem={(stage) => ({
-                    title: stage.name,
-                    subtitle: `${getProgress(stage.activities)}% · ${ImplementationWorkStatusLabel(stage.status)}`,
-                    description: `${stage.activities.length} ${stage.activities.length === 1 ? "atividade" : "atividades"}`,
+                  items={history.slice(0, 5)}
+                  keyExtractor={(item) => item.id}
+                  getItem={(item) => ({
+                    title: item.description,
+                    subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
+                    description: implementationEventLabel(item.eventType),
                   })}
                 />
-              ) : (
-                <PageState
-                  type="empty"
-                  title="Nenhuma etapa cadastrada"
-                  description="Adicione uma etapa para organizar as atividades desta implantação."
-                  action={
-                    canManageStagesNow
-                      ? {
-                          label: "Criar primeira etapa",
-                          onClick: () => {
-                            setStageName("");
-                            setDrawer("stage");
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              )}
-            </Card>
-            <Card
-              title="Últimas atualizações"
-              display="default"
-              actions={
-                <Button
-                  variant="outline"
-                  text="Ver histórico"
-                  onClick={() => setTab("history")}
-                />
-              }
-            >
-              <List
-                items={history.slice(0, 5)}
-                keyExtractor={(item) => item.id}
-                getItem={(item) => ({
-                  title: item.description,
-                  subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
-                  description: implementationEventLabel(item.eventType),
-                })}
-              />
-            </Card>
+              </Card>
+            </div>
           </div>
         ) : null}
 
         {tab === "work" ? (
-          <div className={styles.sections} role="tabpanel" id="panel-work">
+          <div
+            className={styles.sections}
+            role="tabpanel"
+            id="panel-work"
+            aria-labelledby="tab-work"
+          >
             {!planningAvailable ? (
               <PageState
                 type="empty"
@@ -1222,84 +1195,88 @@ export default function ImplementationDetailsPage({
         ) : null}
 
         {tab === "documents" ? (
-          <ImplementationDocuments
-            implementationId={id}
-            canManage={canManageImplementationDocuments}
-            canDelete={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_DELETE.allowed}
-          />
+          <div role="tabpanel" id="panel-documents" aria-labelledby="tab-documents">
+            <ImplementationDocuments
+              implementationId={id}
+              canManage={canManageImplementationDocuments}
+              canDelete={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_DELETE.allowed}
+            />
+          </div>
         ) : null}
 
         {tab === "history" ? (
-          <Card
-            title="Histórico da implantação"
-            icon={<Clock size={20} />}
-            display="default"
-          >
-            {historyQuery.isLoading ? (
-              <PageState type="loading" title="Carregando histórico" />
-            ) : historyQuery.isError ? (
-              <PageState
-                type="error"
-                title="Não foi possível carregar o histórico"
-              />
-            ) : history.length ? (
-              <List
-                items={history}
-                keyExtractor={(item) => item.id}
-                getItem={(item) => ({
-                  title: item.description,
-                  subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
-                  description: [
-                    implementationEventLabel(item.eventType),
-                    item.reason ? `Justificativa: ${item.reason}` : null,
-                    formatEventValues(item.previousValues)
-                      ? `Antes — ${formatEventValues(item.previousValues)}`
-                      : null,
-                    formatEventValues(item.newValues)
-                      ? `Depois — ${formatEventValues(item.newValues)}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                })}
-              />
-            ) : (
-              <PageState
-                type="empty"
-                title="Nenhum evento registrado"
-                description="As ações de documentos ficam registradas nesta trilha."
-              />
-            )}
-            {historyPageData && historyPageData.totalPages > 1 ? (
-              <div className={styles.historyPagination}>
-                <Button
-                  variant="outline"
-                  text="Anterior"
-                  disabled={historyPage <= 1 || historyQuery.isFetching}
-                  onClick={() =>
-                    setHistoryPage((page) => Math.max(1, page - 1))
-                  }
+          <div role="tabpanel" id="panel-history" aria-labelledby="tab-history">
+            <Card
+              title="Histórico da implantação"
+              icon={<Clock size={20} />}
+              display="default"
+            >
+              {historyQuery.isLoading ? (
+                <PageState type="loading" title="Carregando histórico" />
+              ) : historyQuery.isError ? (
+                <PageState
+                  type="error"
+                  title="Não foi possível carregar o histórico"
                 />
-                <span>
-                  Página {historyPageData.page} de {historyPageData.totalPages}{" "}
-                  · {historyPageData.total} eventos
-                </span>
-                <Button
-                  variant="outline"
-                  text="Próxima"
-                  disabled={
-                    historyPage >= historyPageData.totalPages ||
-                    historyQuery.isFetching
-                  }
-                  onClick={() =>
-                    setHistoryPage((page) =>
-                      Math.min(historyPageData.totalPages, page + 1),
-                    )
-                  }
+              ) : history.length ? (
+                <List
+                  items={history}
+                  keyExtractor={(item) => item.id}
+                  getItem={(item) => ({
+                    title: item.description,
+                    subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
+                    description: [
+                      implementationEventLabel(item.eventType),
+                      item.reason ? `Justificativa: ${item.reason}` : null,
+                      formatEventValues(item.previousValues)
+                        ? `Antes — ${formatEventValues(item.previousValues)}`
+                        : null,
+                      formatEventValues(item.newValues)
+                        ? `Depois — ${formatEventValues(item.newValues)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  })}
                 />
-              </div>
-            ) : null}
-          </Card>
+              ) : (
+                <PageState
+                  type="empty"
+                  title="Nenhum evento registrado"
+                  description="As ações de documentos ficam registradas nesta trilha."
+                />
+              )}
+              {historyPageData && historyPageData.totalPages > 1 ? (
+                <div className={styles.historyPagination}>
+                  <Button
+                    variant="outline"
+                    text="Anterior"
+                    disabled={historyPage <= 1 || historyQuery.isFetching}
+                    onClick={() =>
+                      setHistoryPage((page) => Math.max(1, page - 1))
+                    }
+                  />
+                  <span>
+                    Página {historyPageData.page} de {historyPageData.totalPages}{" "}
+                    · {historyPageData.total} eventos
+                  </span>
+                  <Button
+                    variant="outline"
+                    text="Próxima"
+                    disabled={
+                      historyPage >= historyPageData.totalPages ||
+                      historyQuery.isFetching
+                    }
+                    onClick={() =>
+                      setHistoryPage((page) =>
+                        Math.min(historyPageData.totalPages, page + 1),
+                      )
+                    }
+                  />
+                </div>
+              ) : null}
+            </Card>
+          </div>
         ) : null}
       </div>
 

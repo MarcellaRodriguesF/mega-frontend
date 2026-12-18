@@ -232,3 +232,11 @@
     padding-left: 12px;
   }
 }
+
+/* Toque: alvo mínimo de 44px. */
+@media (max-width: 767px), (pointer: coarse) {
+  .expand {
+    width: 44px;
+    height: 44px;
+  }
+}

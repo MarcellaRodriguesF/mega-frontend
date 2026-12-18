@@ -135,11 +135,12 @@ export default function DataTable<T>({
       <div className={styles.toolbar}>
         {onSearchChange && (
           <div className={styles.searchWrapper}>
-            <MagnifyingGlass size={18} />
+            <MagnifyingGlass size={18} aria-hidden="true" />
 
             <input
               type="search"
               className={styles.search}
+              aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
               value={searchValue ?? ""}
               onChange={(event) => {

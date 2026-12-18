@@ -2,6 +2,8 @@
 
 import { DownloadSimple, Eye, X } from "@phosphor-icons/react";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+
 import styles from "./DocumentActionsModal.module.css";
 
 interface DocumentActionsModalProps {
@@ -19,11 +21,15 @@ export default function DocumentActionsModal({
   onView,
   onDownload,
 }: DocumentActionsModalProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
+
   if (!open) return null;
 
   return (
     <div className={styles.overlay} onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={styles.modal}
         role="dialog"
         aria-modal="true"

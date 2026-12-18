@@ -59,7 +59,7 @@
   width: 100%;
   min-width: 0;
   max-width: 340px;
-  height: 40px;
+  height: var(--control-height);
   padding: 0 var(--spacing-3);
   color: var(--color-text-secondary);
   background: var(--color-surface);

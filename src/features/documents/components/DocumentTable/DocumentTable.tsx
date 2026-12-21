@@ -27,6 +27,10 @@ interface DocumentTableProps {
   /** Opcional: sem ele, a ação de remover não aparece. */
   onDelete?: (document: DocumentTableItem) => void;
   canManage?: boolean;
+  /** Coluna Unidade (documentos de empresa). Implantações não têm unidade por documento. */
+  showUnit?: boolean;
+  /** Rótulo da coluna/filtro de tipo (ex.: "Categoria"). */
+  typeLabel?: string;
 }
 
 const NO_TYPE = "__no_type__";
@@ -60,6 +64,8 @@ export default function DocumentTable({
   onEdit,
   onDelete,
   canManage = true,
+  showUnit = true,
+  typeLabel = "Tipo",
 }: DocumentTableProps) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -101,11 +107,11 @@ export default function DocumentTable({
   const filters = [
     {
       id: "type",
-      label: "Tipo",
+      label: typeLabel,
       value: typeFilter,
       onChange: setTypeFilter,
       options: [
-        { value: "", label: "Todos os tipos" },
+        { value: "", label: typeLabel === "Tipo" ? "Todos os tipos" : `${typeLabel}: todas` },
         ...types.map((type) => ({ value: type!, label: type! })),
         { value: NO_TYPE, label: "Sem tipo" },
       ],
@@ -146,18 +152,22 @@ export default function DocumentTable({
           },
           {
             key: "type",
-            header: "Tipo",
+            header: typeLabel,
             width: "18%",
             sortable: true,
             render: (document) => document.type || "—",
           },
-          {
-            key: "unitName",
-            header: "Unidade",
-            width: "20%",
-            sortable: true,
-            render: (document) => document.unitName || "—",
-          },
+          ...(showUnit
+            ? [
+                {
+                  key: "unitName",
+                  header: "Unidade",
+                  width: "20%",
+                  sortable: true,
+                  render: (document: DocumentTableItem) => document.unitName || "—",
+                },
+              ]
+            : []),
           {
             key: "createdAt",
             header: "Data do upload",

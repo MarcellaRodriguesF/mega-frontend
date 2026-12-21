@@ -45,6 +45,44 @@
   line-height: 1.4;
 }
 
+.providerField {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.providerHint,
+.providerNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.providerHint {
+  color: var(--color-text-secondary);
+}
+
+.providerNotice {
+  color: var(--color-alert);
+}
+
+.providerHint svg,
+.providerNotice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Provedor somente leitura: aparência de informação, não de campo editável. */
+.providerField input[readonly] {
+  background: var(--color-muted-surface);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
 @media (max-width: 560px) {
   .fields,
   .dateRange {

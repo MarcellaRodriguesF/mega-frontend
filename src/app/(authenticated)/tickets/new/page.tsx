@@ -155,7 +155,14 @@ export default function NewTicketPage() {
     <PageContainer>
       <PageHeader
         title="Novo chamado"
-        description="Registre a ocorrência, seus vínculos e o período de atendimento."
+        description="Registre a ocorrência, seus vínculos e o período de atendimento. Com unidade, o provedor é preenchido pelo cadastro dela."
+        action={
+          <Button
+            variant="outline"
+            text="Voltar"
+            onClick={() => router.push("/tickets")}
+          />
+        }
       />
       <Card title="Dados do chamado" display="default">
         <TicketFormFields

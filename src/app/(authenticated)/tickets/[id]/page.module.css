@@ -19,6 +19,11 @@
 .menu {
   position: relative;
 }
+
+/* Ação operacional principal (Iniciar atendimento / Concluir chamado). */
+.primaryAction {
+  gap: 0.4rem;
+}
 .menuItems {
   position: absolute;
   top: calc(100% + 0.4rem);
@@ -50,11 +55,6 @@
 .menuItems button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-.emptyMenu {
-  padding: 0.65rem 0.75rem;
-  color: var(--color-text-secondary, #64748b);
-  font-size: 0.875rem;
 }
 .dangerAction {
   color: var(--color-danger, #b42318) !important;
@@ -96,68 +96,11 @@
   overflow-wrap: anywhere;
 }
 
-.timeline {
-  display: grid;
-  gap: 0.9rem;
-  margin: 0;
-  padding: 0 0 0 1.2rem;
-}
-.timeline li::marker {
-  color: var(--color-primary, #117b59);
-}
-.timelineEvent {
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--color-border, #e2e8f0);
-  border-radius: 0.65rem;
-  background: var(--color-surface-subtle, #f8fafc);
-}
-.eventHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.8rem;
-}
-.eventHeading time,
-.eventActor {
-  color: var(--color-text-secondary, #64748b);
-  font-size: 0.85rem;
-}
-.eventHeading time {
-  flex-shrink: 0;
-}
-.eventActor,
-.eventReason {
-  margin: 0.3rem 0 0;
-}
-.eventReason {
-  color: var(--color-text-secondary, #475569);
-  white-space: pre-wrap;
-}
-.eventChanges {
-  display: grid;
-  gap: 0.3rem;
-  margin: 0.6rem 0 0;
-  padding-left: 1rem;
-  color: var(--color-text-secondary, #475569);
-  overflow-wrap: anywhere;
-}
-.eventChanges span {
-  color: var(--color-text, #1f2937);
-  font-weight: 600;
-}
-
-.pager,
-.pager > div,
 .drawerActions,
 .dialogActions {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-}
-.pager {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-top: 1rem;
 }
 .drawerActions,
 .dialogActions {
@@ -200,17 +143,13 @@
   .headerActions {
     justify-content: flex-start;
   }
+  .primaryAction {
+    flex: 1 1 100%;
+    order: 10;
+    min-height: 44px;
+  }
   .detailGrid {
     grid-template-columns: 1fr;
-  }
-  .eventHeading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  .pager {
-    align-items: flex-start;
-    flex-direction: column;
   }
   .drawerActions,
   .dialogActions {

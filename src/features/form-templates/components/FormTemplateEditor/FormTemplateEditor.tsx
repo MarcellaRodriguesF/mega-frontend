@@ -12,6 +12,7 @@ import Modal from "@/components/ui/Modal/Modal";
 import PageState from "@/components/ui/PageState/PageState";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
 import Card from "@/components/ui/Card/Card";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import Input from "@/components/ui/Input/Input";
 import Textarea from "@/components/ui/Textarea/Textarea";
 import Select from "@/components/ui/Select/Select";
@@ -83,7 +84,12 @@ function PreviewField({ field }: { field: FormField }) {
     return <FileUpload label={field.label} file={null} onChange={() => undefined} required={field.isRequired} disabled helperText="Arquivo será anexado no preenchimento." />;
   }
 
-  return <Input id={id} label={field.label} type={field.type === FormFieldType.NUMBER ? "number" : field.type === FormFieldType.DATE ? "date" : "text"} placeholder={field.placeholder ?? undefined} required={field.isRequired} disabled />;
+  if (field.type === FormFieldType.DATE) {
+    // Prévia do campo de data padrão da plataforma (o preenchimento usa o mesmo componente).
+    return <DatePicker id={id} label={field.label} value="" onChange={() => undefined} required={field.isRequired} disabled />;
+  }
+
+  return <Input id={id} label={field.label} type={field.type === FormFieldType.NUMBER ? "number" : "text"} placeholder={field.placeholder ?? undefined} required={field.isRequired} disabled />;
 }
 
 export default function FormTemplateEditor({ formTemplateId }: FormTemplateEditorProps) {

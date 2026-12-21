@@ -1,0 +1,120 @@
+.summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(110px, 160px);
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+  text-align: left;
+}
+
+.position {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-muted-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.positionDone {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--spacing-2);
+}
+
+.name {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--spacing-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.late {
+  color: var(--color-error);
+  font-weight: var(--font-weight-medium);
+}
+
+.blocked {
+  color: var(--color-alert);
+  font-weight: var(--font-weight-medium);
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.percent {
+  min-width: 36px;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-muted-surface);
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
+
+.header .name {
+  font-size: var(--font-size-md);
+}
+
+@media (max-width: 640px) {
+  .summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .progress {
+    grid-column: 2;
+  }
+}

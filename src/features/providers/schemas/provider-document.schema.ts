@@ -29,18 +29,26 @@ function fileExtension(fileName: string) {
   return fileName.slice(index + 1).toLowerCase();
 }
 
-export function createProviderDocumentFormSchema(requireFile: boolean) {
+export interface DocumentFormSchemaOptions {
+  /** Nome obrigatório (padrão). Implantações aceitam sem nome: vale o do arquivo. */
+  nameRequired?: boolean;
+  /** Mensagem quando o "tipo" é obrigatório (ex.: categoria da implantação). */
+  typeRequiredMessage?: string;
+}
+
+export function createProviderDocumentFormSchema(
+  requireFile: boolean,
+  { nameRequired = true, typeRequiredMessage }: DocumentFormSchemaOptions = {},
+) {
+  const nameSchema = z.string().trim().max(150, "O nome deve ter no máximo 150 caracteres.");
   return z
     .object({
-      name: z
-        .string()
-        .trim()
-        .min(1, "O nome do documento é obrigatório.")
-        .max(150, "O nome deve ter no máximo 150 caracteres."),
+      name: nameRequired ? nameSchema.min(1, "O nome do documento é obrigatório.") : nameSchema,
 
       type: z
         .string()
         .max(50, "O tipo deve ter no máximo 50 caracteres.")
+        .refine((value) => !typeRequiredMessage || value.trim() !== "", typeRequiredMessage)
         .transform((value) => value.trim() || null),
 
       unitId: z

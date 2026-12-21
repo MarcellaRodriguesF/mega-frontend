@@ -1,11 +1,23 @@
 "use client";
 
 import { useDialogFocus } from "@/hooks/useDialogFocus";
-import { use, useEffect, useRef, useState } from "react";
+import { useInfiniteHistory } from "@/hooks/useInfiniteHistory";
+import { use, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import {
+  ArrowCounterClockwise,
+  PlayCircle,
+  ArrowsClockwise,
+  CheckCircle,
+  PencilSimple,
+  PlusCircle,
+  Trash,
+  UploadSimple,
+} from "@phosphor-icons/react";
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
+import HistoryTimeline, { type HistoryTone } from "@/components/ui/HistoryTimeline/HistoryTimeline";
 import IconButton from "@/components/ui/IconButton/IconButton";
 import Input from "@/components/ui/Input/Input";
 import Modal from "@/components/ui/Modal/Modal";
@@ -46,8 +58,24 @@ const statusActionLabel: Record<"start" | "close" | "reopen", string> = {
   close: "Concluir chamado",
   reopen: "Reabrir chamado",
 };
+/** Explicação do diálogo e feedback de cada ação (o registro vem da transição de status). */
+const statusActionText: Record<"start" | "close" | "reopen", { description: string; success: string }> = {
+  start: {
+    description: "O chamado passa para Em andamento. O início do atendimento fica no histórico com seu nome, data e hora.",
+    success: "Atendimento iniciado.",
+  },
+  close: {
+    description: "O chamado passa para Concluído. A conclusão fica no histórico com seu nome, data e hora.",
+    success: "Chamado concluído.",
+  },
+  reopen: {
+    description: "O chamado volta para Aberto. A reabertura fica no histórico com seu nome, data e hora.",
+    success: "Chamado reaberto.",
+  },
+};
 const fieldLabels: Record<string, string> = {
   name: "Nome do chamado",
+  number: "Número",
   description: "Descrição",
   companyId: "Cliente",
   unitId: "Unidade",
@@ -98,6 +126,18 @@ function eventFieldLabel(field: string) {
   );
 }
 
+/** Ícone e cor do evento na linha do tempo (só apresentação). */
+const TICKET_EVENT_VISUALS: Record<string, { tone: HistoryTone; icon: ReactNode }> = {
+  TICKET_CREATED: { tone: "info", icon: <PlusCircle size={14} /> },
+  TICKET_IMPORTED: { tone: "info", icon: <UploadSimple size={14} /> },
+  TICKET_STATUS_CHANGED: { tone: "info", icon: <ArrowsClockwise size={14} /> },
+  TICKET_CLOSED: { tone: "primary", icon: <CheckCircle size={14} /> },
+  TICKET_REOPENED: { tone: "warning", icon: <ArrowCounterClockwise size={14} /> },
+  TICKET_DELETED: { tone: "danger", icon: <Trash size={14} /> },
+  TICKET_UPDATED: { tone: "neutral", icon: <PencilSimple size={14} /> },
+  default: { tone: "neutral", icon: <PencilSimple size={14} /> },
+};
+
 function eventPresentation(event: TicketEvent) {
   const status = event.newValues?.status;
   const statusName =
@@ -110,6 +150,10 @@ function eventPresentation(event: TicketEvent) {
     case "TICKET_IMPORTED":
       return { title: "Chamado importado", description: "importou o chamado." };
     case "TICKET_STATUS_CHANGED":
+      // Aberto -> Em andamento é o início do atendimento.
+      if (event.previousValues?.status === "OPEN" && status === "IN_PROGRESS") {
+        return { title: "Atendimento iniciado", description: "iniciou o atendimento." };
+      }
       return {
         title:
           statusName === "Em andamento"
@@ -212,25 +256,34 @@ function eventChanges(event: TicketEvent, ticket: Ticket) {
     "deletedAt",
     "deletedById",
     "deletedByName",
+    // Rótulo do status gravado junto do status: duplicado e técnico.
+    "label",
   ]);
+  // Criação/importação não têm "antes": mostra só os valores preenchidos.
+  const isCreation = Object.keys(previous).length === 0;
   const keys = [...new Set([...Object.keys(previous), ...Object.keys(next)])];
   return keys
     .filter((key) => !internalAuditKeys.has(key) && previous[key] !== next[key])
     .map((key) => ({
       label: eventFieldLabel(key),
-      before: eventValue(
-        previous[key],
-        key,
-        ticket,
-        previous[recordedNameFields[key] ?? ""],
-      ),
+      before: isCreation
+        ? null
+        : eventValue(
+            previous[key],
+            key,
+            ticket,
+            previous[recordedNameFields[key] ?? ""],
+          ),
       after: eventValue(
         next[key],
         key,
         ticket,
         next[recordedNameFields[key] ?? ""],
       ),
-    }));
+    }))
+    .filter((change) =>
+      isCreation ? change.after !== "Não informado" : change.before !== change.after,
+    );
 }
 
 export default function TicketDetailsPage({
@@ -252,7 +305,6 @@ export default function TicketDetailsPage({
   const canHistory = hasPermission(PERMISSIONS.TICKETS_HISTORY);
 
   const [editing, setEditing] = useState(false);
-  const [eventsPage, setEventsPage] = useState(1);
   const [editValues, setEditValues] = useState<TicketFormValues | null>(null);
   const [statusConfirmation, setStatusConfirmation] = useState<
     "start" | "close" | "reopen" | null
@@ -279,9 +331,11 @@ export default function TicketDetailsPage({
     enabled: canAccess,
   });
   const ticket = ticketQuery.data?.data;
-  const eventsQuery = useQuery({
-    queryKey: ["ticket-events", id, eventsPage],
-    queryFn: () => ticketsApi.events(id, eventsPage),
+  // 10 eventos por vez com "Ver mais"; ["ticket-events", id] continua sendo
+  // o prefixo invalidado pelas ações do chamado.
+  const events = useInfiniteHistory({
+    queryKey: ["ticket-events", id],
+    fetchPage: async (page, pageSize) => (await ticketsApi.events(id, page, pageSize)).data,
     enabled: canAccess && canHistory,
   });
   const catalogsQuery = useQuery({
@@ -419,7 +473,7 @@ export default function TicketDetailsPage({
         await ticketsApi.reopen(id, statusReason.trim() || undefined);
       }
       setStatusConfirmation(null);
-      toast.success("Status do chamado atualizado.");
+      toast.success(statusActionText[statusConfirmation].success);
       await refresh();
     } catch (error) {
       toast.error(
@@ -476,14 +530,15 @@ export default function TicketDetailsPage({
       </PageContainer>
     );
 
-  const availableStatusAction =
+  // Ações conforme status + permissão (a transição é validada de novo no backend).
+  const primaryStatusAction =
     ticket.status === "OPEN" && canStart
       ? "start"
       : ticket.status === "IN_PROGRESS" && canClose
         ? "close"
-        : ticket.status === "CLOSED" && canReopen
-          ? "reopen"
-          : null;
+        : null;
+  const canReopenNow = ticket.status === "CLOSED" && canReopen;
+  const hasSecondaryActions = canReopenNow || canDelete;
   const editDateError =
     editValues?.closedAt &&
     editValues.openedAt &&
@@ -532,10 +587,30 @@ export default function TicketDetailsPage({
                 disabled={statusBusy || deleteBusy}
               />
             ) : null}
+            {/* Ação operacional do status atual, visível no cabeçalho. */}
+            {primaryStatusAction ? (
+              <Button
+                className={styles.primaryAction}
+                text={
+                  <>
+                    {primaryStatusAction === "start" ? (
+                      <PlayCircle size={18} aria-hidden="true" />
+                    ) : (
+                      <CheckCircle size={18} aria-hidden="true" />
+                    )}
+                    {statusActionLabel[primaryStatusAction]}
+                  </>
+                }
+                disabled={statusBusy || deleteBusy}
+                onClick={() => openStatusConfirmation(primaryStatusAction)}
+              />
+            ) : null}
+            {/* Menu só para ações secundárias (reabrir, excluir). */}
+            {hasSecondaryActions ? (
             <div className={styles.menu} ref={menuRef}>
               <IconButton
                 action="more"
-                label="Abrir ações do chamado"
+                label="Mais ações do chamado"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 aria-controls="ticket-actions-menu"
@@ -547,18 +622,16 @@ export default function TicketDetailsPage({
                   className={styles.menuItems}
                   id="ticket-actions-menu"
                   role="menu"
-                  aria-label="Ações do chamado"
+                  aria-label="Mais ações do chamado"
                 >
-                  {availableStatusAction ? (
+                  {canReopenNow ? (
                     <button
                       type="button"
                       role="menuitem"
                       disabled={statusBusy || deleteBusy}
-                      onClick={() =>
-                        openStatusConfirmation(availableStatusAction)
-                      }
+                      onClick={() => openStatusConfirmation("reopen")}
                     >
-                      {statusActionLabel[availableStatusAction]}
+                      {statusActionLabel.reopen}
                     </button>
                   ) : null}
                   {canDelete ? (
@@ -575,14 +648,10 @@ export default function TicketDetailsPage({
                       Excluir chamado
                     </button>
                   ) : null}
-                  {!availableStatusAction && !canDelete ? (
-                    <span className={styles.emptyMenu}>
-                      Nenhuma ação disponível
-                    </span>
-                  ) : null}
                 </div>
               ) : null}
             </div>
+            ) : null}
           </div>
         }
       />
@@ -645,85 +714,32 @@ export default function TicketDetailsPage({
       </Card>
 
       {canHistory ? (
-        <Card title="Histórico do chamado">
-          {eventsQuery.isLoading ? (
-            <PageState type="loading" title="Carregando histórico" />
-          ) : eventsQuery.isError ? (
-            <PageState
-              type="error"
-              title="Não foi possível carregar o histórico"
-              action={{
-                label: "Tentar novamente",
-                onClick: () => void eventsQuery.refetch(),
-              }}
-            />
-          ) : (eventsQuery.data?.data.items ?? []).length ? (
-            <>
-              <ol className={styles.timeline}>
-                {eventsQuery.data!.data.items.map((event) => {
-                  const changes = eventChanges(event, ticket);
-                  const presentation = eventPresentation(event);
-                  return (
-                    <li key={event.id}>
-                      <article className={styles.timelineEvent}>
-                        <div className={styles.eventHeading}>
-                          <strong>{presentation.title}</strong>
-                          <time dateTime={event.createdAt}>
-                            {dateTime(event.createdAt)}
-                          </time>
-                        </div>
-                        <p className={styles.eventActor}>
-                          {event.actorName} {presentation.description}
-                        </p>
-                        {event.reason ? (
-                          <p className={styles.eventReason}>
-                            Justificativa: {event.reason}
-                          </p>
-                        ) : null}
-                        {changes.length ? (
-                          <ul className={styles.eventChanges}>
-                            {changes.map((change) => (
-                              <li key={change.label}>
-                                <span>{change.label}:</span> {change.before} →{" "}
-                                {change.after}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </article>
-                    </li>
-                  );
-                })}
-              </ol>
-              <div className={styles.pager}>
-                <span>
-                  Página {eventsPage} de{" "}
-                  {eventsQuery.data?.data.totalPages ?? 0} ·{" "}
-                  {eventsQuery.data?.data.total ?? 0} eventos
-                </span>
-                <div>
-                  <Button
-                    variant="outline"
-                    text="Anterior"
-                    disabled={eventsPage <= 1}
-                    onClick={() =>
-                      setEventsPage((page) => Math.max(1, page - 1))
-                    }
-                  />
-                  <Button
-                    variant="outline"
-                    text="Próxima"
-                    disabled={
-                      eventsPage >= (eventsQuery.data?.data.totalPages ?? 0)
-                    }
-                    onClick={() => setEventsPage((page) => page + 1)}
-                  />
-                </div>
-              </div>
-            </>
-          ) : (
-            <PageState type="empty" title="Nenhum evento registrado" />
-          )}
+        <Card title="Histórico do chamado" display="default">
+          <HistoryTimeline
+            label="Histórico do chamado"
+            items={events.items.map((event) => {
+              const presentation = eventPresentation(event);
+              const visual = TICKET_EVENT_VISUALS[event.eventType] ?? TICKET_EVENT_VISUALS.default;
+              return {
+                id: event.id,
+                title: presentation.title,
+                date: event.createdAt,
+                actor: event.actorName,
+                description: presentation.description.charAt(0).toUpperCase() + presentation.description.slice(1),
+                reason: event.reason,
+                changes: eventChanges(event, ticket),
+                tone: visual.tone,
+                icon: visual.icon,
+              };
+            })}
+            isLoading={events.isLoading}
+            isError={events.isError}
+            onRetry={events.retry}
+            total={events.total}
+            hasMore={events.hasMore}
+            loadingMore={events.loadingMore}
+            onLoadMore={events.loadMore}
+          />
         </Card>
       ) : null}
 
@@ -810,7 +826,7 @@ export default function TicketDetailsPage({
               {statusActionLabel[statusConfirmation]}
             </h2>
             <p id="status-confirm-description">
-              Confirme a alteração do status do chamado #{ticket.number}.
+              {statusActionText[statusConfirmation].description}
             </p>
             {statusConfirmation === "close" ? (
               <Input
@@ -837,7 +853,7 @@ export default function TicketDetailsPage({
                 onClick={() => setStatusConfirmation(null)}
               />
               <Button
-                text={statusBusy ? "Atualizando..." : "Confirmar"}
+                text={statusBusy ? "Atualizando..." : statusActionLabel[statusConfirmation]}
                 loading={statusBusy}
                 disabled={
                   statusBusy ||

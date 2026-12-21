@@ -20,6 +20,7 @@ import {
   X,
   List,
   Bell,
+  MapTrifold,
   type Icon,
 } from "@phosphor-icons/react";
 import styles from "./Sidebar.module.css";
@@ -74,6 +75,8 @@ export default function Sidebar({
         { label: "Implantações", href: "/implementations", Icon: Clipboard, visible: hasPermission(PERMISSIONS.IMPLEMENTATIONS) },
         { label: "Atividades", href: "/activities", Icon: ClipboardText, visible: hasPermission(PERMISSIONS.ACTIVITIES) },
         { label: "Chamados", href: "/tickets", Icon: Headset, visible: hasPermission(PERMISSIONS.OCCURRENCES) },
+        // Mesma permissão do endpoint /operational-map.
+        { label: "Mapa operacional", href: "/map", Icon: MapTrifold, visible: hasPermission(PERMISSIONS.UNITS) },
         // Quem recebe notificações (implantações, atividades ou chamados) vê o item.
         { label: "Notificações", href: "/notifications", Icon: Bell, visible: canAccessNotifications },
       ],

@@ -333,6 +333,8 @@ export interface CreateImplementationRequest {
   unitId: string | null;
   originalExpectedCompletionAt?: string | null;
   commercialNotes?: string | null;
+  /** Exige IMPLEMENTATIONS_ASSIGN_RESPONSIBLE; mesmas regras da atribuição avulsa. */
+  responsibleUserId?: string | null;
 }
 
 export interface ListImplementationsQuery {

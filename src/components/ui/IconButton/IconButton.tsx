@@ -7,6 +7,7 @@ import {
   XIcon,
   DotsThreeIcon,
   DownloadSimpleIcon,
+  UploadSimpleIcon,
 } from "@phosphor-icons/react";
 
 import styles from "./IconButton.module.css";
@@ -18,6 +19,7 @@ export type IconButtonAction =
   | "view"
   | "close"
   | "download"
+  | "import"
   | "more";
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -55,6 +57,11 @@ const actionConfig = {
   download: {
     icon: DownloadSimpleIcon,
     label: "Baixar",
+    variant: "default",
+  },
+  import: {
+    icon: UploadSimpleIcon,
+    label: "Importar",
     variant: "default",
   },
   more: {

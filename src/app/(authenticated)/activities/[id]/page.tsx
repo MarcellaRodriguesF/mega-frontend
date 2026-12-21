@@ -4,6 +4,7 @@ import { Suspense, use, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowsLeftRight } from "@phosphor-icons/react";
 
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
@@ -15,6 +16,9 @@ import Select from "@/components/ui/Select/Select";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
 import InfoCardGrid from "@/components/ui/InfoCardGrid/InfoCardGrid";
 import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
+import HistoryTimeline from "@/components/ui/HistoryTimeline/HistoryTimeline";
+import { useInfiniteHistory } from "@/hooks/useInfiniteHistory";
+import { implementationEventToTimelineItem } from "@/features/implementations/utils/implementation-history";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
@@ -96,9 +100,10 @@ function ActivityDetailsContent({
     queryFn: () => activitiesApi.findById(id),
     enabled: canAccess,
   });
-  const historyQuery = useQuery({
+  // 10 eventos por vez com "Ver mais" (antes: até 50 de uma vez, sem acesso aos anteriores).
+  const history = useInfiniteHistory({
     queryKey: ["activity-history", id],
-    queryFn: () => activitiesApi.history(id),
+    fetchPage: async (page, pageSize) => (await activitiesApi.history(id, page, pageSize)).data,
     enabled: canAccess,
   });
   const usersQuery = useQuery({
@@ -190,7 +195,6 @@ function ActivityDetailsContent({
   const activity = activityQuery.data.data;
   const linkToActivity = (activityId: string) =>
     back ? `/activities/${activityId}?back=${encodeURIComponent(back)}` : `/activities/${activityId}`;
-  const history = historyQuery.data?.data;
   // Mesma regra do backend: edição e planejamento exigem a implantação recebida.
   const awaitingHandoff = activity.implementation?.status === "WAITING_ASSIGNMENT" ||
     activity.implementation?.status === "WAITING_RECEIPT";
@@ -622,20 +626,34 @@ function ActivityDetailsContent({
       ) : null}
 
       {activity.placements.length > 0 ? (
-        <Card title="Histórico de movimentação" display="default">
-          {activity.placements.map((placement) => (
-            <p key={placement.id}>
-              {placement.fromImplementationName || "Independente"}
-              {placement.fromStageName
-                ? ` / ${placement.fromStageName}`
-                : ""} → {placement.toImplementationName || "Independente"}
-              {placement.toStageName
-                ? ` / ${placement.toStageName}`
-                : ""} · {placement.userName}
-              {placement.explicitConfirmation ? " · confirmação explícita" : ""}
-              {placement.reason ? ` · ${placement.reason}` : ""}
-            </p>
-          ))}
+        <Card
+          title="Histórico de movimentação"
+          description="Entradas e saídas desta atividade entre implantações e etapas."
+          display="default"
+        >
+          <HistoryTimeline
+            label="Histórico de movimentação"
+            items={activity.placements.map((placement) => ({
+              id: placement.id,
+              title: placement.toImplementationName ? `Movida para ${placement.toImplementationName}` : "Tornada independente",
+              date: placement.createdAt,
+              actor: placement.userName,
+              changes: [
+                {
+                  label: "Implantação",
+                  before: placement.fromImplementationName ?? "Independente",
+                  after: placement.toImplementationName ?? "Independente",
+                },
+                ...(placement.fromStageName || placement.toStageName
+                  ? [{ label: "Etapa", before: placement.fromStageName ?? "Sem etapa", after: placement.toStageName ?? "Sem etapa" }]
+                  : []),
+              ],
+              details: placement.explicitConfirmation ? ["Movimentação de atividade concluída confirmada explicitamente."] : [],
+              reason: placement.reason,
+              tone: "info",
+              icon: <ArrowsLeftRight size={14} />,
+            }))}
+          />
         </Card>
       ) : null}
 
@@ -644,41 +662,23 @@ function ActivityDetailsContent({
         display="default"
         description="Planejamento, dependências, atribuições, início e conclusão registrados na implantação."
       >
-        {historyQuery.isLoading ? (
-          <p className={styles.emptyAssignments}>Carregando histórico...</p>
-        ) : historyQuery.isError ? (
-          <p className={styles.emptyAssignments}>
-            Não foi possível carregar o histórico.{" "}
-            <button type="button" className={styles.linkButton} onClick={() => historyQuery.refetch()}>
-              Tentar novamente
-            </button>
-          </p>
-        ) : !history || history.items.length === 0 ? (
-          <p className={styles.emptyAssignments}>
-            {activity.independent
+        <HistoryTimeline
+          label="Histórico de alterações da atividade"
+          items={history.items.map((event) => implementationEventToTimelineItem(event, [`Implantação: ${event.implementation.name}`]))}
+          isLoading={history.isLoading}
+          isError={history.isError}
+          onRetry={history.retry}
+          total={history.total}
+          hasMore={history.hasMore}
+          loadingMore={history.loadingMore}
+          onLoadMore={history.loadMore}
+          emptyTitle="Nenhuma alteração registrada"
+          emptyDescription={
+            activity.independent
               ? "Atividades independentes não têm eventos de implantação; movimentações aparecem acima."
-              : "Nenhuma alteração registrada para esta atividade."}
-          </p>
-        ) : (
-          <ol className={styles.history}>
-            {history.items.map((event) => (
-              <li key={event.id}>
-                <strong>{event.description}</strong>
-                <span>
-                  {formatDateTime(event.createdAt)} · {event.actorName}
-                  {event.reason ? ` · Motivo: ${event.reason}` : ""}
-                </span>
-              </li>
-            ))}
-            {history.total > history.items.length ? (
-              <li>
-                <span>
-                  Exibindo os {history.items.length} eventos mais recentes de {history.total}.
-                </span>
-              </li>
-            ) : null}
-          </ol>
-        )}
+              : "As alterações desta atividade aparecem aqui."
+          }
+        />
       </Card>
       <ActivityEditDrawer activity={activity} mode={editMode} onClose={() => setEditMode(null)} />
     </PageContainer>

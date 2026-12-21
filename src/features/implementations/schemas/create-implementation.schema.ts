@@ -18,6 +18,8 @@ export const createImplementationSchema = z.object({
   unitId: optionalSelection,
   originalExpectedCompletionAt: z.string(),
   commercialNotes: z.string().trim().max(5000),
+  /** Responsável geral opcional (atribuído na mesma transação da criação). */
+  responsibleUserId: optionalSelection,
 });
 
 export type CreateImplementationFormValues = z.infer<

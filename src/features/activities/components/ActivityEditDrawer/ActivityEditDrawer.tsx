@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Drawer from "@/components/layout/Drawer/Drawer";
 import Button from "@/components/ui/Button/Button";
 import FormSection from "@/components/ui/FormSection/FormSection";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import Input from "@/components/ui/Input/Input";
 import Textarea from "@/components/ui/Textarea/Textarea";
 import { useToast } from "@/contexts/ToastContext";
@@ -168,20 +169,18 @@ function EditForm({
       ) : (
         <FormSection isContentGrid={false}>
           <div className={styles.dates}>
-            <Input
+            <DatePicker
               label="Início planejado"
-              type="date"
               value={start}
               max={end || undefined}
-              onChange={(event) => setStart(event.target.value)}
+              onChange={setStart}
               error={show(errors.pair)}
             />
-            <Input
+            <DatePicker
               label="Conclusão planejada"
-              type="date"
               value={end}
               min={start || undefined}
-              onChange={(event) => setEnd(event.target.value)}
+              onChange={setEnd}
               error={show(errors.order)}
             />
           </div>

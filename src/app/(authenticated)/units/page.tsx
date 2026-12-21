@@ -5,9 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import Button from "@/components/ui/Button/Button";
-import Card from "@/components/ui/Card/Card";
-import UnitsMap from "@/components/ui/LocationMap/UnitsMap";
-import Tabs from "@/components/ui/Tabs/Tabs";
 
 import UnitList from "@/features/units/components/UnitList/UnitList";
 import UnitDrawer from "@/features/units/components/UnitDrawer/UnitDrawer";
@@ -22,15 +19,9 @@ import { getApiErrorMessage } from "@/services/api/error-messages";
 import type { Unit } from "@/services/api/units/units.types";
 import type { UnitFormData } from "@/features/units/schemas/unit-form.schema";
 
-const unitViewTabs = [
-  { value: "list", label: "Lista" },
-  { value: "map", label: "Mapa" },
-];
-
 export default function PlantsPage() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeView, setActiveView] = useState("list");
 
   const toast = useToast();
   const { openDrawer, closeDrawer } = useDrawer();
@@ -121,26 +112,8 @@ export default function PlantsPage() {
         description="Gerencie as unidades vinculadas às empresas."
         action={<Button text="Nova unidade" onClick={handleOpenCreateDrawer} />}
       />
-      <Tabs items={unitViewTabs} value={activeView} onChange={setActiveView} />
-      {activeView === "map" ? (
-        <div role="tabpanel" id="panel-map" aria-labelledby="tab-map">
-          <Card
-            title="Mapa das unidades"
-            description="Visualize as unidades que possuem coordenadas cadastradas."
-            display="default"
-          >
-            <UnitsMap
-              units={units}
-              isLoading={isLoading}
-              height="min(420px, 60vh)"
-            />
-          </Card>
-        </div>
-      ) : (
-        <div role="tabpanel" id="panel-list" aria-labelledby="tab-list">
-          <UnitList units={units} isLoading={isLoading} />
-        </div>
-      )}
+      {/* O mapa das unidades virou o Mapa operacional (/map, menu lateral). */}
+      <UnitList units={units} isLoading={isLoading} />
     </PageContainer>
   );
 }

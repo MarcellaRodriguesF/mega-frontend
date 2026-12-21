@@ -90,12 +90,20 @@ export interface TicketQuery {
     | "reason";
   sortDirection?: "asc" | "desc";
 }
+/** Unidade do cliente com o provedor da conectividade ativa (null: sem provedor vinculado). */
+export interface TicketUnitOption {
+  id: string;
+  name: string;
+  companyId: string;
+  provider: { id: string; name: string } | null;
+}
 export interface TicketWrite {
   name?: string;
   description?: string;
   companyId: string;
   unitId: string | null;
-  providerId: string;
+  /** Omitido quando a unidade define o provedor (o backend resolve e valida). */
+  providerId?: string;
   reasonId: string;
   assignedToId?: string | null;
   status?: TicketStatus;

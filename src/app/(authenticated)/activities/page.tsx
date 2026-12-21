@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button/Button";
+import FilterCards, { type FilterCardTone } from "@/components/ui/FilterCards/FilterCards";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
@@ -31,6 +32,13 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SITUATIONS = ACTIVITY_SITUATION_OPTIONS.map((option) => option.value);
 const STATUSES = Object.values(ImplementationWorkStatus) as string[];
 const ID_KEYS = ["implementationId", "companyId", "unitId", "executorId", "supervisorId"] as const;
+const ALL_SITUATIONS = "ANY";
+const SITUATION_TONES: Record<ActivitySituation, FilterCardTone> = {
+  OVERDUE: "danger",
+  TODAY: "info",
+  UPCOMING: "primary",
+  BLOCKED: "alert",
+};
 
 /** Lê e valida os filtros da URL: valores desconhecidos são descartados. */
 function readFilters(params: URLSearchParams): ActivityCentralFilters & { page: number } {
@@ -194,14 +202,31 @@ function ActivitiesCentral() {
         ]}
       />
 
-      <Tabs
-        value={filters.situation || "ANY"}
-        onChange={(value) => update({ situation: value === "ANY" ? undefined : (value as ActivitySituation) })}
+      {/*
+        Situação como cards totalizadores. As contagens vêm do mesmo /summary
+        (facetado: todos os filtros, exceto a própria situação), então o número
+        de cada card é o total que a listagem devolve ao selecioná-lo. As
+        situações não são exclusivas: "Todas" não é a soma dos demais.
+      */}
+      <FilterCards
+        label="Situação das atividades"
+        value={filters.situation ?? ALL_SITUATIONS}
+        onChange={(value) =>
+          // Clicar no card ativo volta para todas as situações.
+          update({
+            situation:
+              value === ALL_SITUATIONS || value === filters.situation
+                ? undefined
+                : (value as ActivitySituation),
+          })
+        }
         items={[
-          { value: "ANY", label: withCount("Qualquer situação", summary?.situation.ALL) },
+          { value: ALL_SITUATIONS, label: "Todas", count: summary?.situation.ALL, tone: "neutral" },
           ...ACTIVITY_SITUATION_OPTIONS.map((option) => ({
             value: option.value,
-            label: withCount(option.label, summary?.situation[option.value]),
+            label: option.label,
+            count: summary?.situation[option.value],
+            tone: SITUATION_TONES[option.value],
           })),
         ]}
       />

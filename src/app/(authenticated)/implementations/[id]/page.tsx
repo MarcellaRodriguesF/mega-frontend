@@ -1,14 +1,10 @@
 "use client";
 
-import { formatEventValues, implementationEventLabel } from "@/constants/enums/implementations/implementation-event";
-
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CaretDown,
-  CaretRight,
   CalendarBlank,
   CheckCircle,
   Clock,
@@ -23,12 +19,12 @@ import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
 import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import FormSection from "@/components/ui/FormSection/FormSection";
+import HistoryTimeline from "@/components/ui/HistoryTimeline/HistoryTimeline";
 import InfoCardGrid from "@/components/ui/InfoCardGrid/InfoCardGrid";
 import InfoField from "@/components/ui/InfoField/InfoField";
 import Input from "@/components/ui/Input/Input";
-import IconButton from "@/components/ui/IconButton/IconButton";
-import { List } from "@/components/ui/List/List";
 import Modal from "@/components/ui/Modal/Modal";
 import PageState from "@/components/ui/PageState/PageState";
 import Select from "@/components/ui/Select/Select";
@@ -37,20 +33,21 @@ import Tabs from "@/components/ui/Tabs/Tabs";
 import Textarea from "@/components/ui/Textarea/Textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
+import { useInfiniteHistory } from "@/hooks/useInfiniteHistory";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import {
   ImplementationStatusColor,
   ImplementationStatusLabel,
 } from "@/constants/enums/implementations/implementation-status.enum";
-import {
-  ImplementationWorkStatusColor,
-  ImplementationWorkStatusLabel,
-} from "@/constants/enums/implementations/implementation-work-status.enum";
-import { ActivityRequirementTypeLabel } from "@/constants/enums/templates/activity-requirement-type.enum";
-import { EvidenceTypeLabel } from "@/constants/enums/templates/evidence-type";
 import UnitContextCard from "@/features/implementations/components/UnitContextCard/UnitContextCard";
 import ImplementationDocuments from "@/features/implementations/components/ImplementationDocuments/ImplementationDocuments";
 import ImplementationSchedule from "@/features/implementations/components/ImplementationSchedule/ImplementationSchedule";
+import ActivityPlanningDrawer from "@/features/implementations/components/ActivityPlanningDrawer/ActivityPlanningDrawer";
+import ImplementationWorkspace from "@/features/implementations/components/ImplementationWorkspace/ImplementationWorkspace";
+import ScheduleImportDrawer from "@/features/implementations/components/ScheduleImport/ScheduleImport";
+import StageSummary from "@/features/implementations/components/StageSummary/StageSummary";
+import { localToday } from "@/features/implementations/utils/activity-schedule";
+import { implementationEventToTimelineItem } from "@/features/implementations/utils/implementation-history";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import { ApiError } from "@/services/api/api-client";
 import { getApiErrorMessage } from "@/services/api/error-messages";
@@ -88,6 +85,11 @@ const tabs: TabItem[] = [
   { value: "documents", label: "Documentos" },
   { value: "history", label: "Histórico" },
 ];
+const TAB_VALUES = tabs.map((item) => item.value);
+
+function tabFromUrl(value: string | null): Tab {
+  return value && TAB_VALUES.includes(value) ? (value as Tab) : "overview";
+}
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError
@@ -174,12 +176,20 @@ export default function ImplementationDetailsPage({
     PERMISSIONS.IMPLEMENTATIONS_RECEIVE_OVERRIDE,
   );
 
-  const [tab, setTab] = useState<Tab>(() =>
-    searchParams.get("tab") === "work" ? "work" : "overview",
-  );
-  const [expandedStages, setExpandedStages] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const pathname = usePathname();
+  // A aba fica na URL (?tab=), como na Central de Atividades: recarregar ou
+  // voltar do detalhe de uma atividade mantém o contexto.
+  const tab = tabFromUrl(searchParams.get("tab"));
+  function setTab(next: Tab) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "overview") params.delete("tab");
+    else params.set("tab", next);
+    params.delete("action");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+  const [planningActivityId, setPlanningActivityId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerMode>(() =>
     canCreateActivity && searchParams.get("action") === "addActivity"
       ? "activity"
@@ -187,7 +197,6 @@ export default function ImplementationDetailsPage({
   );
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
   const [busy, setBusy] = useState(false);
-  const [historyPage, setHistoryPage] = useState(1);
   const [implementationName, setImplementationName] = useState("");
   const [implementationDescription, setImplementationDescription] =
     useState("");
@@ -223,10 +232,19 @@ export default function ImplementationDetailsPage({
     queryFn: () => implementationsApi.listResponsibleCandidates(),
     enabled: canAccess && canAssignResponsible,
   });
-  const historyQuery = useQuery({
-    queryKey: ["implementation-events", id, historyPage],
-    queryFn: () => implementationsApi.listEvents(id, historyPage),
-    enabled: canAccess,
+  // Histórico completo (aba) carrega 10 por vez; a visão geral mostra só os 5
+  // mais recentes. Ambos ficam sob ["implementation-events", id], que as
+  // ações da página já invalidam.
+  const history = useInfiniteHistory({
+    queryKey: ["implementation-events", id],
+    fetchPage: async (page, pageSize) => (await implementationsApi.listEvents(id, page, pageSize)).data,
+    enabled: canAccess && tab === "history",
+  });
+  const recentHistory = useInfiniteHistory({
+    queryKey: ["implementation-events", id],
+    fetchPage: async (page, pageSize) => (await implementationsApi.listEvents(id, page, pageSize)).data,
+    enabled: canAccess && tab === "overview",
+    pageSize: 5,
   });
   const independentQuery = useQuery({
     queryKey: ["activities", "independent"],
@@ -267,13 +285,28 @@ export default function ImplementationDetailsPage({
     });
   }
 
-  function toggleStage(stageId: string) {
-    setExpandedStages((current) => {
-      const next = new Set(current);
-      if (next.has(stageId)) next.delete(stageId);
-      else next.add(stageId);
-      return next;
-    });
+  function openStageDrawer(stage: ImplementationStage | null) {
+    setEditingStage(stage);
+    setStageName(stage?.name ?? "");
+    setStageDescription(stage?.description ?? "");
+    setStagePlannedStartAt(stage?.plannedStartAt?.slice(0, 10) ?? "");
+    setStagePlannedEndAt(stage?.plannedEndAt?.slice(0, 10) ?? "");
+    setDrawer(stage ? "editStage" : "stage");
+  }
+
+  function openActivityDrawer(stageId: string | null) {
+    setEditingActivity(null);
+    setActivityName("");
+    setActivityDescription("");
+    setActivityStageId(stageId ?? "none");
+    setDrawer("activity");
+  }
+
+  function openEditActivity(activity: ImplementationActivity) {
+    setEditingActivity(activity);
+    setActivityName(activity.name);
+    setActivityDescription(activity.description || "");
+    setDrawer("editActivity");
   }
 
   function closeDrawer() {
@@ -559,8 +592,10 @@ export default function ImplementationDetailsPage({
   ]
     .filter(Boolean)
     .join(" / ");
-  const historyPageData = historyQuery.data?.data;
-  const history = historyPageData?.items ?? [];
+  const today = localToday();
+  // Atraso de atividade só é medido com a implantação em andamento (Central).
+  const showDeadlines = implementation.status === "IN_PROGRESS";
+  const planningActivity = planningActivityId ? activities.find((item) => item.id === planningActivityId) ?? null : null;
   const canReceiveAsAssignedUser =
     implementation.status === "WAITING_RECEIPT" &&
     implementation.responsible?.id === user?.id &&
@@ -809,52 +844,49 @@ export default function ImplementationDetailsPage({
 
         {tab === "overview" ? (
           <div
-            className={styles.sections}
+            className={styles.overview}
             role="tabpanel"
             id="panel-overview"
             aria-labelledby="tab-overview"
           >
-            {implementation.unit ? (
-              <UnitContextCard
-                unit={implementation.unit}
-                capturedName={implementation.captured.unitName}
-              />
-            ) : null}
             <div className={styles.column}>
               <Card
                 title="Etapas"
+                icon={<SquaresFour size={20} />}
+                description="Progresso calculado pelas atividades concluídas de cada etapa."
                 display="default"
                 actions={
-                  canManageStagesNow ? (
-                    <Button
-                      variant="outline"
-                      text={
-                        <>
-                          <Plus size={16} /> Adicionar etapa
-                        </>
-                      }
-                      onClick={() => {
-                        setEditingStage(null);
-                        setStageName("");
-                        setStageDescription("");
-                        setStagePlannedStartAt("");
-                        setStagePlannedEndAt("");
-                        setDrawer("stage");
-                      }}
-                    />
-                  ) : undefined
+                  <div className={styles.headerActions}>
+                    {canManageStagesNow ? (
+                      <Button
+                        variant="outline"
+                        text={
+                          <>
+                            <Plus size={16} /> Adicionar etapa
+                          </>
+                        }
+                        onClick={() => openStageDrawer(null)}
+                      />
+                    ) : null}
+                    {implementation.stages.length ? (
+                      <Button variant="outline" text="Ver etapas e atividades" onClick={() => setTab("work")} />
+                    ) : null}
+                  </div>
                 }
               >
                 {implementation.stages.length ? (
-                  <List
-                    items={implementation.stages}
-                    keyExtractor={(stage) => stage.id}
-                    getItem={(stage) => ({
-                      title: stage.name,
-                      subtitle: `${getProgress(stage.activities)}% · ${ImplementationWorkStatusLabel(stage.status)}`,
-                      description: `${stage.activities.length} ${stage.activities.length === 1 ? "atividade" : "atividades"}`,
-                    })}
-                  />
+                  <ol className={styles.stageList}>
+                    {implementation.stages.map((stage, index) => (
+                      <li key={stage.id}>
+                        <StageSummary
+                          stage={stage}
+                          position={index + 1}
+                          today={today}
+                          showDeadlines={showDeadlines}
+                        />
+                      </li>
+                    ))}
+                  </ol>
                 ) : (
                   <PageState
                     type="empty"
@@ -862,13 +894,7 @@ export default function ImplementationDetailsPage({
                     description="Adicione uma etapa para organizar as atividades desta implantação."
                     action={
                       canManageStagesNow
-                        ? {
-                            label: "Criar primeira etapa",
-                            onClick: () => {
-                              setStageName("");
-                              setDrawer("stage");
-                            },
-                          }
+                        ? { label: "Criar primeira etapa", onClick: () => openStageDrawer(null) }
                         : undefined
                     }
                   />
@@ -876,321 +902,90 @@ export default function ImplementationDetailsPage({
               </Card>
               <Card
                 title="Últimas atualizações"
+                icon={<Clock size={20} />}
                 display="default"
                 actions={
                   <Button
                     variant="outline"
-                    text="Ver histórico"
+                    text="Ver histórico completo"
                     onClick={() => setTab("history")}
                   />
                 }
               >
-                <List
-                  items={history.slice(0, 5)}
-                  keyExtractor={(item) => item.id}
-                  getItem={(item) => ({
-                    title: item.description,
-                    subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
-                    description: implementationEventLabel(item.eventType),
-                  })}
+                <HistoryTimeline
+                  label="Últimas atualizações"
+                  items={recentHistory.items.map((event) => implementationEventToTimelineItem(event))}
+                  isLoading={recentHistory.isLoading}
+                  isError={recentHistory.isError}
+                  onRetry={recentHistory.retry}
+                  emptyDescription="As ações da implantação aparecem aqui."
                 />
               </Card>
             </div>
+            {implementation.unit ? (
+              <UnitContextCard
+                unit={implementation.unit}
+                capturedName={implementation.captured.unitName}
+              />
+            ) : null}
           </div>
         ) : null}
 
         {tab === "work" ? (
           <div
-            className={styles.sections}
+            className={styles.workPanel}
             role="tabpanel"
             id="panel-work"
             aria-labelledby="tab-work"
           >
             {!planningAvailable ? (
-              <PageState
-                type="empty"
-                title={
-                  implementation.status === "WAITING_ASSIGNMENT"
-                    ? "Aguardando responsável"
+              <p className={styles.lifecycleBanner} role="status">
+                <strong>
+                  {implementation.status === "WAITING_ASSIGNMENT"
+                    ? "Aguardando responsável."
                     : implementation.status === "WAITING_RECEIPT"
-                      ? "Aguardando confirmação de recebimento"
+                      ? "Aguardando confirmação de recebimento."
                       : implementation.status === "COMPLETED"
-                        ? "Implantação concluída"
-                        : "Implantação cancelada"
-                }
-                description={
-                  lifecycle.terminal
-                    ? "Etapas, atividades e histórico continuam disponíveis para consulta, mas não podem mais ser alterados."
-                    : "O planejamento e a execução serão liberados após a confirmação de recebimento."
-                }
-              />
+                        ? "Implantação concluída."
+                        : "Implantação cancelada."}
+                </strong>{" "}
+                {lifecycle.terminal
+                  ? "Etapas, atividades e histórico continuam disponíveis para consulta, mas não podem mais ser alterados."
+                  : "O planejamento e a execução serão liberados após a confirmação de recebimento."}
+              </p>
             ) : null}
             {canCompleteImplementation && implementation.status === "IN_PROGRESS" && !completionAction.allowed && completionAction.reason ? (
               <p className={styles.lifecycleNotice}>Para concluir a implantação: {completionAction.reason}</p>
             ) : null}
-            <Card
-              title="Etapas e atividades"
-              display="default"
-              description="Acompanhe o progresso e gerencie as atividades do processo."
-              actions={
-                <div className={styles.headerActions}>
-                  {canCreateActivityNow ? (
-                    <Button
-                      variant="outline"
-                      text={
-                        <>
-                          <Plus size={16} /> Atividade
-                        </>
-                      }
-                      onClick={() => {
-                        setEditingActivity(null);
-                        setActivityName("");
-                        setActivityDescription("");
-                        setActivityStageId("none");
-                        setDrawer("activity");
-                      }}
-                    />
-                  ) : null}
-                  {canManageStagesNow ? (
-                    <Button
-                      text={
-                        <>
-                          <Plus size={16} /> Etapa
-                        </>
-                      }
-                      onClick={() => {
-                        setEditingStage(null);
-                        setStageName("");
-                        setStageDescription("");
-                        setStagePlannedStartAt("");
-                        setStagePlannedEndAt("");
-                        setDrawer("stage");
-                      }}
-                    />
-                  ) : null}
-                </div>
-              }
-            >
-              <ImplementationSchedule
-                implementationId={id}
-                activities={activities}
-                stages={implementation.stages}
-                canManage={canPlanActivities && planningAvailable}
-              />
-              {!implementation.stages.length ? (
-                <PageState
-                  type="empty"
-                  title="Nenhuma etapa cadastrada"
-                  description="As atividades podem ser criadas diretamente ou organizadas em etapas."
-                />
-              ) : (
-                <section
-                  className={styles.stages}
-                  aria-label="Etapas da implantação"
-                >
-                  {implementation.stages.map((stage, index) => {
-                    const expanded = expandedStages.has(stage.id);
-                    return (
-                      <article className={styles.stage} key={stage.id}>
-                        <div className={styles.stageHeader}>
-                          <button
-                            type="button"
-                            className={styles.stageToggle}
-                            aria-expanded={expanded}
-                            onClick={() => toggleStage(stage.id)}
-                          >
-                            {expanded ? (
-                              <CaretDown size={16} />
-                            ) : (
-                              <CaretRight size={16} />
-                            )}
-                            <span className={styles.stageName}>
-                              {index + 1}. {stage.name}
-                            </span>
-                            <span className={styles.stageCount}>
-                              {stage.activities.length}{" "}
-                              {stage.activities.length === 1
-                                ? "atividade"
-                                : "atividades"}
-                              {stage.startedAt ? ` · início ${formatDate(stage.startedAt)}` : ""}
-                              {stage.completedAt ? ` · conclusão ${formatDate(stage.completedAt)}` : ""}
-                            </span>
-                            <span className={styles.stageProgress}>
-                              {getProgress(stage.activities)}%
-                            </span>
-                            <StatusBadge
-                              label={ImplementationWorkStatusLabel(
-                                stage.status,
-                              )}
-                              color={ImplementationWorkStatusColor(
-                                stage.status,
-                              )}
-                            />
-                          </button>
-                          {canManageStagesNow ? (
-                            <div className={styles.rowActions}>
-                              <IconButton
-                                action="edit"
-                                size="sm"
-                                label="Editar etapa"
-                                onClick={() => {
-                                  setEditingStage(stage);
-                                  setStageName(stage.name);
-                                  setStageDescription(stage.description || "");
-                                  setStagePlannedStartAt(
-                                    stage.plannedStartAt?.slice(0, 10) ?? "",
-                                  );
-                                  setStagePlannedEndAt(
-                                    stage.plannedEndAt?.slice(0, 10) ?? "",
-                                  );
-                                  setDrawer("editStage");
-                                }}
-                              />
-                              <IconButton
-                                action="delete"
-                                size="sm"
-                                label="Excluir etapa"
-                                onClick={() =>
-                                  setConfirmation({ kind: "stage", stage })
-                                }
-                              />
-                            </div>
-                          ) : null}
-                        </div>
-                        <div className={styles.stageMeter}>
-                          <progress
-                            value={getProgress(stage.activities)}
-                            max={100}
-                            aria-label={`Progresso da etapa ${stage.name}`}
-                          />
-                        </div>
-                        {expanded ? (
-                          <div className={styles.stageContent}>
-                            {stage.activities.length ? (
-                              <List
-                                items={stage.activities}
-                                keyExtractor={(activity) => activity.id}
-                                getItem={getActivityListItem}
-                                renderActions={(activity) => (
-                                  <div className={styles.listActions}>
-                                    {canUpdateActivityNow ? (
-                                      <Button
-                                        variant="outline"
-                                        text="Editar"
-                                        onClick={() => {
-                                          setEditingActivity(activity);
-                                          setActivityName(activity.name);
-                                          setActivityDescription(
-                                            activity.description || "",
-                                          );
-                                          setDrawer("editActivity");
-                                        }}
-                                      />
-                                    ) : null}
-                                    <Link href={`/activities/${activity.id}`}>
-                                      Abrir
-                                    </Link>
-                                  </div>
-                                )}
-                              />
-                            ) : (
-                              <PageState
-                                type="empty"
-                                title="Etapa sem atividades"
-                                description="Adicione uma atividade para começar o trabalho desta etapa."
-                              />
-                            )}
-                            {canCreateActivityNow ? (
-                              <div className={styles.addActivity}>
-                                <Button
-                                  variant="outline"
-                                  text="Adicionar atividade"
-                                  onClick={() => {
-                                    setActivityStageId(stage.id);
-                                    setActivityName("");
-                                    setActivityDescription("");
-                                    setDrawer("activity");
-                                  }}
-                                />
-                              </div>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </article>
-                    );
-                  })}
-                </section>
-              )}
-              <Card
-                title="Atividades diretas"
-                description="Atividades vinculadas à implantação sem uma etapa."
-                display="default"
-                actions={
-                  <div className={styles.headerActions}>
-                    {canLinkActivityNow ? (
-                      <Button
-                        variant="outline"
-                        text="Vincular existente"
-                        onClick={() => {
-                          setLinkActivityId("");
-                          setLinkStageId("none");
-                          setDrawer("link");
-                        }}
-                      />
-                    ) : null}
-                    {canCreateActivityNow ? (
-                      <Button
-                        variant="outline"
-                        text={
-                          <>
-                            <Plus size={16} /> Adicionar
-                          </>
-                        }
-                        onClick={() => {
-                          setActivityStageId("none");
-                          setActivityName("");
-                          setActivityDescription("");
-                          setDrawer("activity");
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                }
-              >
-                {implementation.directActivities.length ? (
-                  <List
-                    items={implementation.directActivities}
-                    keyExtractor={(activity) => activity.id}
-                    getItem={getActivityListItem}
-                    renderActions={(activity) => (
-                      <div className={styles.listActions}>
-                        {canUpdateActivityNow ? (
-                          <Button
-                            variant="outline"
-                            text="Editar"
-                            onClick={() => {
-                              setEditingActivity(activity);
-                              setActivityName(activity.name);
-                              setActivityDescription(
-                                activity.description || "",
-                              );
-                              setDrawer("editActivity");
-                            }}
-                          />
-                        ) : null}
-                        <Link href={`/activities/${activity.id}`}>Abrir</Link>
-                      </div>
-                    )}
-                  />
-                ) : (
-                  <PageState
-                    type="empty"
-                    title="Nenhuma atividade direta"
-                    description="Crie uma atividade direta ou vincule uma atividade existente."
-                  />
-                )}
-              </Card>
-            </Card>
+            <ImplementationWorkspace
+              stages={implementation.stages}
+              directActivities={implementation.directActivities}
+              today={today}
+              showDeadlines={showDeadlines}
+              can={{
+                manageStages: canManageStagesNow,
+                createActivity: canCreateActivityNow,
+                updateActivity: canUpdateActivityNow,
+                planActivities: canPlanActivities && planningAvailable,
+                linkActivity: canLinkActivityNow,
+              }}
+              onAddStage={() => openStageDrawer(null)}
+              onEditStage={(stage) => openStageDrawer(stage)}
+              onDeleteStage={(stage) => setConfirmation({ kind: "stage", stage })}
+              onAddActivity={openActivityDrawer}
+              onEditActivity={openEditActivity}
+              onPlanActivity={(activity) => setPlanningActivityId(activity.id)}
+              onLinkActivity={() => {
+                setLinkActivityId("");
+                setLinkStageId("none");
+                setDrawer("link");
+              }}
+              onImportSchedule={() => setImportOpen(true)}
+            />
+            <ImplementationSchedule
+              activities={activities}
+              stages={implementation.stages}
+            />
           </div>
         ) : null}
 
@@ -1199,6 +994,7 @@ export default function ImplementationDetailsPage({
             <ImplementationDocuments
               implementationId={id}
               canManage={canManageImplementationDocuments}
+              canUpload={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_UPLOAD.allowed}
               canDelete={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_DELETE.allowed}
             />
           </div>
@@ -1209,72 +1005,21 @@ export default function ImplementationDetailsPage({
             <Card
               title="Histórico da implantação"
               icon={<Clock size={20} />}
+              description="Atribuições, recebimento, previsões, documentos, etapas e atividades, do mais recente para o mais antigo."
               display="default"
             >
-              {historyQuery.isLoading ? (
-                <PageState type="loading" title="Carregando histórico" />
-              ) : historyQuery.isError ? (
-                <PageState
-                  type="error"
-                  title="Não foi possível carregar o histórico"
-                />
-              ) : history.length ? (
-                <List
-                  items={history}
-                  keyExtractor={(item) => item.id}
-                  getItem={(item) => ({
-                    title: item.description,
-                    subtitle: `${item.actorName} · ${formatDateTime(item.createdAt)}`,
-                    description: [
-                      implementationEventLabel(item.eventType),
-                      item.reason ? `Justificativa: ${item.reason}` : null,
-                      formatEventValues(item.previousValues)
-                        ? `Antes — ${formatEventValues(item.previousValues)}`
-                        : null,
-                      formatEventValues(item.newValues)
-                        ? `Depois — ${formatEventValues(item.newValues)}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · "),
-                  })}
-                />
-              ) : (
-                <PageState
-                  type="empty"
-                  title="Nenhum evento registrado"
-                  description="As ações de documentos ficam registradas nesta trilha."
-                />
-              )}
-              {historyPageData && historyPageData.totalPages > 1 ? (
-                <div className={styles.historyPagination}>
-                  <Button
-                    variant="outline"
-                    text="Anterior"
-                    disabled={historyPage <= 1 || historyQuery.isFetching}
-                    onClick={() =>
-                      setHistoryPage((page) => Math.max(1, page - 1))
-                    }
-                  />
-                  <span>
-                    Página {historyPageData.page} de {historyPageData.totalPages}{" "}
-                    · {historyPageData.total} eventos
-                  </span>
-                  <Button
-                    variant="outline"
-                    text="Próxima"
-                    disabled={
-                      historyPage >= historyPageData.totalPages ||
-                      historyQuery.isFetching
-                    }
-                    onClick={() =>
-                      setHistoryPage((page) =>
-                        Math.min(historyPageData.totalPages, page + 1),
-                      )
-                    }
-                  />
-                </div>
-              ) : null}
+              <HistoryTimeline
+                label="Histórico da implantação"
+                items={history.items.map((event) => implementationEventToTimelineItem(event))}
+                isLoading={history.isLoading}
+                isError={history.isError}
+                onRetry={history.retry}
+                total={history.total}
+                hasMore={history.hasMore}
+                loadingMore={history.loadingMore}
+                onLoadMore={history.loadMore}
+                emptyDescription="As ações da implantação ficam registradas nesta trilha."
+              />
             </Card>
           </div>
         ) : null}
@@ -1406,6 +1151,25 @@ export default function ImplementationDetailsPage({
               onChange={(event) => setCommercialNotes(event.target.value)}
               maxLength={5000}
             />
+            <dl className={styles.readOnlyFacts}>
+              <div>
+                <dt>Cliente</dt>
+                <dd>{implementation.captured.companyTradeName ?? "Não informado"}</dd>
+              </div>
+              <div>
+                <dt>Unidade</dt>
+                <dd>{implementation.captured.unitName ?? "Não informada"}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>{ImplementationStatusLabel(implementation.status)}</dd>
+              </div>
+            </dl>
+            <p className={styles.drawerNote}>
+              Cliente e unidade são copiados para a implantação e para as atividades no cadastro, por isso
+              não são alterados aqui. O status muda pelos fluxos de atribuição, recebimento, conclusão e
+              cancelamento.
+            </p>
           </FormSection>
         ) : null}
         {drawer === "responsible" ? (
@@ -1430,12 +1194,16 @@ export default function ImplementationDetailsPage({
         ) : null}
         {drawer === "forecast" ? (
           <FormSection isContentGrid={false}>
-            <Input
+            <DatePicker
               label="Previsão operacional atual"
-              type="date"
               value={forecastDate}
-              onChange={(event) => setForecastDate(event.target.value)}
+              onChange={setForecastDate}
             />
+            <p className={styles.drawerNote}>
+              A previsão original continua registrada. A data de início não é corrigida aqui: hoje ela
+              marca o cadastro da implantação, e o início operacional é a confirmação de recebimento
+              ({formatDateTime(implementation.receivedAt)}).
+            </p>
             <Textarea
               label="Justificativa da revisão"
               value={forecastReason}
@@ -1471,23 +1239,23 @@ export default function ImplementationDetailsPage({
               onChange={(event) => setStageDescription(event.target.value)}
               maxLength={5000}
             />
-            <Input
-              label="Início previsto"
-              type="date"
-              value={stagePlannedStartAt}
-              onChange={(event) => {
-                setStagePlannedStartAt(event.target.value);
-                if (stagePlannedEndAt && event.target.value > stagePlannedEndAt)
-                  setStagePlannedEndAt("");
-              }}
-            />
-            <Input
-              label="Término previsto"
-              type="date"
-              min={stagePlannedStartAt || undefined}
-              value={stagePlannedEndAt}
-              onChange={(event) => setStagePlannedEndAt(event.target.value)}
-            />
+            <div className={styles.dateRow}>
+              <DatePicker
+                label="Início previsto"
+                value={stagePlannedStartAt}
+                onChange={(value) => {
+                  setStagePlannedStartAt(value);
+                  if (stagePlannedEndAt && value && value > stagePlannedEndAt)
+                    setStagePlannedEndAt("");
+                }}
+              />
+              <DatePicker
+                label="Término previsto"
+                min={stagePlannedStartAt || undefined}
+                value={stagePlannedEndAt}
+                onChange={setStagePlannedEndAt}
+              />
+            </div>
           </FormSection>
         ) : null}
         {drawer === "activity" || drawer === "editActivity" ? (
@@ -1543,6 +1311,21 @@ export default function ImplementationDetailsPage({
         ) : null}
       </Drawer>
 
+      <ActivityPlanningDrawer
+        implementationId={id}
+        activity={canPlanActivities && planningAvailable ? planningActivity : null}
+        activities={activities}
+        onClose={() => setPlanningActivityId(null)}
+      />
+
+      {canPlanActivities && planningAvailable ? (
+        <ScheduleImportDrawer
+          implementationId={id}
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+        />
+      ) : null}
+
       <Modal
         open={confirmation !== null}
         title={
@@ -1569,38 +1352,6 @@ export default function ImplementationDetailsPage({
       />
     </PageContainer>
   );
-}
-
-function getActivityListItem(activity: ImplementationActivity) {
-  const assignments = activity.assignments.map(
-    (item) =>
-      `${item.userName} (${item.role === "SUPERVISOR" ? "Supervisor" : "Executor"})`,
-  );
-  const requirements = activity.requirements.map(
-    (item) =>
-      `${ActivityRequirementTypeLabel(item.type)}${item.isRequired ? (["EVIDENCE", "FORM", "QUANTITY", "ENGINEER_APPROVAL"].includes(item.type) ? " obrigatória" : " obrigatório") : " opcional"}`,
-  );
-  const evidenceTypes = activity.requirements.flatMap((item) =>
-    item.evidenceTypes.map((evidence) => EvidenceTypeLabel(evidence.type)),
-  );
-  const forms = activity.formSnapshots.map((form) => form.name);
-  return {
-    title: <Link href={`/activities/${activity.id}`}>{activity.name}</Link>,
-    subtitle: (
-      <span className={styles.activitySubtitle}>
-        <StatusBadge
-          label={ImplementationWorkStatusLabel(activity.status)}
-          color={ImplementationWorkStatusColor(activity.status)}
-        />{" "}
-        <span>
-          {assignments.length
-            ? `Responsáveis: ${assignments.join(", ")}`
-            : "Nenhum responsável atribuído"}
-        </span>
-      </span>
-    ),
-    description: `${activity.description ? `${activity.description} · ` : ""}${requirements.length ? `Requisitos: ${requirements.join(", ")}` : "Sem requisitos configurados"}${evidenceTypes.length ? ` · Evidências aceitas: ${[...new Set(evidenceTypes)].join(", ")}` : ""}${forms.length ? ` · Formulários: ${forms.join(", ")}` : ""}`,
-  };
 }
 
 function drawerTitle(drawer: DrawerMode) {

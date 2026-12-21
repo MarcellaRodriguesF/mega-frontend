@@ -1,24 +1,60 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button/Button";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
+import Tabs from "@/components/ui/Tabs/Tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
+import ImplementationDashboard from "@/features/implementations/components/ImplementationDashboard/ImplementationDashboard";
 import ImplementationFilters from "@/features/implementations/components/ImplementationFilters/ImplementationFilters";
 import ImplementationList from "@/features/implementations/components/ImplementationList/ImplementationList";
 import { ImplementationStatus } from "@/constants/enums/implementations/implementation-status.enum";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 import type { ImplementationDeadlineFilter } from "@/services/api/implementations/implementations.types";
 
+import styles from "./page.module.css";
+
+const VIEW_TABS = [
+  { value: "lista", label: "Lista" },
+  { value: "painel", label: "Painel" },
+];
+
 export default function ImplementationsPage() {
+  // useSearchParams (aba na URL) exige limite de Suspense no build de produção.
+  return (
+    <Suspense
+      fallback={
+        <PageContainer>
+          <PageState type="loading" title="Carregando implantações" />
+        </PageContainer>
+      }
+    >
+      <ImplementationsView />
+    </Suspense>
+  );
+}
+
+function ImplementationsView() {
   const { hasPermission } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // Lista e Painel na mesma página (padrão da Central de Chamados); a aba
+  // fica na URL para links diretos e para o botão Voltar.
+  const view = searchParams.get("tab") === "painel" ? "painel" : "lista";
+  function changeView(next: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "painel") params.set("tab", "painel");
+    else params.delete("tab");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
   const [page, setPage] = useState(1);
   const [companyId, setCompanyId] = useState("");
   const [unitId, setUnitId] = useState("");
@@ -30,13 +66,13 @@ export default function ImplementationsPage() {
   const unitsQuery = useQuery({
     queryKey: ["implementation-units"],
     queryFn: () => implementationsApi.listUnits(),
-    enabled: canAccess,
+    enabled: canAccess && view === "lista",
   });
 
   const responsiblesQuery = useQuery({
     queryKey: ["implementation-responsibles"],
     queryFn: () => implementationsApi.listResponsibles(),
-    enabled: canAccess,
+    enabled: canAccess && view === "lista",
   });
 
   const implementationsQuery = useQuery({
@@ -53,7 +89,7 @@ export default function ImplementationsPage() {
         // As atividades da página vêm na mesma resposta: expandir uma linha não gera nova requisição.
         includeActivities: true,
       }),
-    enabled: canAccess,
+    enabled: canAccess && view === "lista",
     placeholderData: keepPreviousData,
   });
 
@@ -110,55 +146,69 @@ export default function ImplementationsPage() {
       <PageHeader
         title="Implantações"
         description="Processos de implantação. Template, cliente e unidade são opcionais."
-        action={<div style={{ display: "flex", gap: ".5rem" }}><Button variant="outline" text="Painel" onClick={() => router.push("/implementations/dashboard")} />{hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE) ? <Button text="Nova implantação" onClick={() => router.push("/implementations/new")} /> : null}</div>}
+        action={
+          hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE) ? (
+            <Button text="Nova implantação" onClick={() => router.push("/implementations/new")} />
+          ) : undefined
+        }
       />
 
-      <ImplementationFilters
-        companyId={companyId}
-        unitId={unitId}
-        status={status}
-        responsibleId={responsibleId}
-        deadline={deadline}
-        companies={companies}
-        units={visibleUnits}
-        responsibles={responsibles}
-        onCompanyChange={changeCompany}
-        onUnitChange={(value) => {
-          setUnitId(value);
-          setPage(1);
-        }}
-        onStatusChange={(value) => {
-          setStatus(value as "" | ImplementationStatus);
-          setPage(1);
-        }}
-        onResponsibleChange={(value) => {
-          setResponsibleId(value);
-          setPage(1);
-        }}
-        onDeadlineChange={(value) => {
-          setDeadline(value as "" | ImplementationDeadlineFilter);
-          setPage(1);
-        }}
-      />
+      <Tabs items={VIEW_TABS} value={view} onChange={changeView} />
 
-      {implementationsQuery.isError ? (
-        <PageState
-          type="error"
-          title="Não foi possível carregar as implantações"
-          action={{
-            label: "Tentar novamente",
-            onClick: () => implementationsQuery.refetch(),
-          }}
-        />
+      {view === "painel" ? (
+        <div role="tabpanel" id="panel-painel" aria-labelledby="tab-painel">
+          <ImplementationDashboard />
+        </div>
       ) : (
-        <ImplementationList
-          items={pageData?.items ?? []}
-          isLoading={implementationsQuery.isLoading}
-          page={pageData?.page ?? page}
-          total={pageData?.total ?? 0}
-          totalPages={pageData?.totalPages ?? 0}
-          onPageChange={setPage}
-        />
+        <div role="tabpanel" id="panel-lista" aria-labelledby="tab-lista" className={styles.panel}>
+          <ImplementationFilters
+            companyId={companyId}
+            unitId={unitId}
+            status={status}
+            responsibleId={responsibleId}
+            deadline={deadline}
+            companies={companies}
+            units={visibleUnits}
+            responsibles={responsibles}
+            onCompanyChange={changeCompany}
+            onUnitChange={(value) => {
+              setUnitId(value);
+              setPage(1);
+            }}
+            onStatusChange={(value) => {
+              setStatus(value as "" | ImplementationStatus);
+              setPage(1);
+            }}
+            onResponsibleChange={(value) => {
+              setResponsibleId(value);
+              setPage(1);
+            }}
+            onDeadlineChange={(value) => {
+              setDeadline(value as "" | ImplementationDeadlineFilter);
+              setPage(1);
+            }}
+          />
+    
+          {implementationsQuery.isError ? (
+            <PageState
+              type="error"
+              title="Não foi possível carregar as implantações"
+              action={{
+                label: "Tentar novamente",
+                onClick: () => implementationsQuery.refetch(),
+              }}
+            />
+          ) : (
+            <ImplementationList
+              items={pageData?.items ?? []}
+              isLoading={implementationsQuery.isLoading}
+              page={pageData?.page ?? page}
+              total={pageData?.total ?? 0}
+              totalPages={pageData?.totalPages ?? 0}
+              onPageChange={setPage}
+            />
+          )}
+        </div>
       )}
     </PageContainer>
   );

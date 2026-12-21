@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import Button from "@/components/ui/Button/Button";
+import Card from "@/components/ui/Card/Card";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import Input from "@/components/ui/Input/Input";
 import Textarea from "@/components/ui/Textarea/Textarea";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
@@ -16,6 +18,7 @@ import Select from "@/components/ui/Select/Select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
+import TemplatePreview from "@/features/implementations/components/TemplatePreview/TemplatePreview";
 import UnitContextCard from "@/features/implementations/components/UnitContextCard/UnitContextCard";
 import {
   createImplementationSchema,
@@ -35,6 +38,8 @@ export default function NewImplementationPage() {
   const queryClient = useQueryClient();
   const [isSaving, setIsSaving] = useState(false);
   const canAccess = hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE);
+  // O campo só aparece para quem já pode atribuir; a API valida de novo.
+  const canAssign = hasPermission(PERMISSIONS.IMPLEMENTATIONS_ASSIGN_RESPONSIBLE);
 
   const templatesQuery = useQuery({
     queryKey: ["implementation-templates"],
@@ -46,6 +51,12 @@ export default function NewImplementationPage() {
     queryKey: ["implementation-companies"],
     queryFn: () => implementationsApi.listCompanies(),
     enabled: canAccess,
+  });
+
+  const responsiblesQuery = useQuery({
+    queryKey: ["implementation-responsible-users"],
+    queryFn: () => implementationsApi.listResponsibleCandidates(),
+    enabled: canAccess && canAssign,
   });
 
   const {
@@ -64,27 +75,31 @@ export default function NewImplementationPage() {
       unitId: "",
       originalExpectedCompletionAt: "",
       commercialNotes: "",
+      responsibleUserId: "",
     },
   });
 
   const companyId = useWatch({ control, name: "companyId" });
   const templateId = useWatch({ control, name: "templateId" });
   const selectedUnitId = useWatch({ control, name: "unitId" });
+  const responsibleUserId = useWatch({ control, name: "responsibleUserId" });
 
   const unitsQuery = useQuery({
     queryKey: ["implementation-units", companyId],
-    queryFn: () => implementationsApi.listUnits(companyId || undefined),
+    queryFn: () => implementationsApi.listUnits(companyId && companyId !== "none" ? companyId : undefined),
     enabled: canAccess,
   });
 
+  const hasTemplate = templateId !== "" && templateId !== "none";
   const previewQuery = useQuery({
     queryKey: ["implementation-template-preview", templateId],
     queryFn: () => implementationsApi.previewTemplate(templateId),
-    enabled: canAccess && templateId !== "" && templateId !== "none",
+    enabled: canAccess && hasTemplate,
   });
 
   const units = unitsQuery.data?.data ?? [];
   const selectedUnit = units.find((unit) => unit.id === selectedUnitId) ?? null;
+  const hasResponsible = responsibleUserId !== "" && responsibleUserId !== "none";
 
   if (!canAccess) {
     return (
@@ -107,16 +122,18 @@ export default function NewImplementationPage() {
         templateId: emptyToNull(data.templateId),
         companyId: emptyToNull(data.companyId),
         unitId: emptyToNull(data.unitId),
-        originalExpectedCompletionAt: emptyToNull(
-          data.originalExpectedCompletionAt,
-        ),
+        originalExpectedCompletionAt: emptyToNull(data.originalExpectedCompletionAt),
         commercialNotes: emptyToNull(data.commercialNotes),
+        ...(canAssign ? { responsibleUserId: emptyToNull(data.responsibleUserId) } : {}),
       });
       await queryClient.invalidateQueries({ queryKey: ["implementations"] });
-      await queryClient.invalidateQueries({
-        queryKey: ["implementation-dashboard"],
-      });
-      toast.success("A implantação foi criada.");
+      await queryClient.invalidateQueries({ queryKey: ["implementation-dashboard"] });
+      await queryClient.invalidateQueries({ queryKey: ["implementation-responsibles"] });
+      toast.success(
+        response.data.responsible
+          ? `Implantação criada e atribuída a ${response.data.responsible.name}. Aguardando confirmação de recebimento.`
+          : "A implantação foi criada.",
+      );
       router.push(`/implementations/${response.data.id}`);
     } catch (error) {
       const message =
@@ -128,13 +145,11 @@ export default function NewImplementationPage() {
     }
   }
 
-  const preview = previewQuery.data?.data;
-
   return (
     <PageContainer>
       <PageHeader
         title="Nova implantação"
-        description="O nome é obrigatório. Template, cliente e unidade são opcionais. Se houver unidade, o cliente é resolvido por ela."
+        description="Só o nome é obrigatório. Com unidade, o cliente é resolvido por ela."
         action={
           <Button
             variant="outline"
@@ -144,82 +159,155 @@ export default function NewImplementationPage() {
         }
       />
 
-      <form className={styles.form} onSubmit={handleSubmit(onSubmit)}>
-        <Input
-          label="Nome"
-          required
-          disabled={isSaving}
-          error={errors.name?.message}
-          {...register("name")}
-        />
-        <Input
-          label="Descrição"
-          disabled={isSaving}
-          error={errors.description?.message}
-          {...register("description")}
-        />
-        <Select
-          label="Template publicado"
-          placeholder="Sem template"
-          disabled={isSaving || templatesQuery.isLoading}
-          options={[
-            { value: "none", label: "Sem template" },
-            ...(templatesQuery.data?.data ?? []).map((template) => ({
-              value: template.id,
-              label: template.name,
-            })),
-          ]}
-          error={errors.templateId?.message}
-          {...register("templateId", {
-            onChange: () => undefined,
-          })}
-        />
-        <Select
-          label="Cliente"
-          placeholder="Sem cliente"
-          disabled={isSaving || companiesQuery.isLoading}
-          options={[
-            { value: "none", label: "Sem cliente" },
-            ...(companiesQuery.data?.data ?? []).map((company) => ({
-              value: company.id,
-              label: company.tradeName,
-            })),
-          ]}
-          error={errors.companyId?.message}
-          {...register("companyId", {
-            onChange: () => setValue("unitId", ""),
-          })}
-        />
-        <Select
-          label="Unidade"
-          placeholder="Sem unidade"
-          disabled={isSaving || unitsQuery.isLoading}
-          options={[
-            { value: "none", label: "Sem unidade" },
-            ...units.map((unit) => ({
-              value: unit.id,
-              label: unit.name,
-            })),
-          ]}
-          error={errors.unitId?.message}
-          {...register("unitId")}
-        />
-        <Input
-          label="Previsão original de conclusão"
-          type="date"
-          disabled={isSaving}
-          {...register("originalExpectedCompletionAt")}
-        />
-        <Textarea
-          label="Observações comerciais"
-          disabled={isSaving}
-          maxLength={5000}
-          {...register("commercialNotes")}
-        />
+      <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Card title="Identificação" display="default">
+          <div className={styles.grid}>
+            <Input
+              label="Nome"
+              required
+              disabled={isSaving}
+              error={errors.name?.message}
+              {...register("name")}
+            />
+            <Input
+              label="Descrição"
+              disabled={isSaving}
+              error={errors.description?.message}
+              {...register("description")}
+            />
+          </div>
+        </Card>
+
+        <Card
+          title="Cliente e unidade"
+          description="Opcionais. Os dados da unidade são copiados para a implantação e as atividades na criação."
+          display="default"
+        >
+          <div className={styles.grid}>
+            <Select
+              label="Cliente"
+              placeholder="Sem cliente"
+              disabled={isSaving || companiesQuery.isLoading}
+              options={[
+                { value: "none", label: "Sem cliente" },
+                ...(companiesQuery.data?.data ?? []).map((company) => ({
+                  value: company.id,
+                  label: company.tradeName,
+                })),
+              ]}
+              error={errors.companyId?.message}
+              {...register("companyId", {
+                onChange: () => setValue("unitId", ""),
+              })}
+            />
+            <Select
+              label="Unidade"
+              placeholder="Sem unidade"
+              disabled={isSaving || unitsQuery.isLoading}
+              options={[
+                { value: "none", label: "Sem unidade" },
+                ...units.map((unit) => ({
+                  value: unit.id,
+                  label: unit.name,
+                })),
+              ]}
+              error={errors.unitId?.message}
+              {...register("unitId")}
+            />
+          </div>
+          {selectedUnit ? <UnitContextCard unit={selectedUnit} bare /> : null}
+        </Card>
+
+        <Card
+          title="Planejamento e responsável"
+          description="O template define etapas e atividades iniciais. O responsável geral recebe a passagem e confirma o recebimento."
+          display="default"
+        >
+          <div className={styles.grid}>
+            <Select
+              label="Template publicado"
+              placeholder="Sem template"
+              disabled={isSaving || templatesQuery.isLoading}
+              options={[
+                { value: "none", label: "Sem template" },
+                ...(templatesQuery.data?.data ?? []).map((template) => ({
+                  value: template.id,
+                  label: template.name,
+                })),
+              ]}
+              error={errors.templateId?.message}
+              {...register("templateId")}
+            />
+            <Controller
+              control={control}
+              name="originalExpectedCompletionAt"
+              render={({ field }) => (
+                <DatePicker
+                  label="Previsão original de conclusão"
+                  name={field.name}
+                  value={field.value}
+                  disabled={isSaving}
+                  onChange={field.onChange}
+                  helperText="Data combinada com o cliente; não muda depois."
+                />
+              )}
+            />
+            {canAssign ? (
+              <Select
+                label="Responsável geral"
+                placeholder="Atribuir depois"
+                disabled={isSaving || responsiblesQuery.isLoading}
+                options={[
+                  { value: "none", label: "Atribuir depois" },
+                  ...(responsiblesQuery.data?.data ?? []).map((candidate) => ({
+                    value: candidate.id,
+                    label: candidate.name,
+                  })),
+                ]}
+                error={errors.responsibleUserId?.message}
+                {...register("responsibleUserId")}
+              />
+            ) : null}
+          </div>
+          {canAssign ? (
+            <p className={styles.hint} role="status">
+              {hasResponsible
+                ? "A implantação será criada já atribuída: o responsável é notificado e o planejamento é liberado após ele confirmar o recebimento."
+                : "Sem responsável, a implantação fica em “Aguardando responsável” e pode ser atribuída depois."}
+            </p>
+          ) : null}
+          {responsiblesQuery.isError ? (
+            <PageState type="error" title="Não foi possível carregar os usuários elegíveis" />
+          ) : null}
+          {hasTemplate ? (
+            <TemplatePreview
+              preview={previewQuery.data?.data}
+              isLoading={previewQuery.isLoading}
+              isError={previewQuery.isError}
+            />
+          ) : templateId === "none" ? (
+            <p className={styles.hint}>Sem template: etapas e atividades podem ser criadas depois, na implantação.</p>
+          ) : null}
+        </Card>
+
+        <Card title="Observações comerciais" display="default">
+          <Textarea
+            label="Observações comerciais"
+            disabled={isSaving}
+            maxLength={5000}
+            {...register("commercialNotes")}
+          />
+        </Card>
 
         <div className={styles.actions}>
           <Button
-            text="Criar implantação"
+            variant="secondary"
+            text="Cancelar"
+            disabled={isSaving}
+            onClick={() => router.push("/implementations")}
+          />
+          <Button
+            text={hasResponsible ? "Criar e atribuir" : "Criar implantação"}
             type="submit"
             loading={isSaving}
             textLoading="Criando..."
@@ -227,26 +315,6 @@ export default function NewImplementationPage() {
           />
         </div>
       </form>
-
-      {preview ? (
-        <section>
-          <p className={styles.hint}>
-            Pré-visualização de {preview.name}. Esta estrutura será copiada; o
-            template original continua independente.
-          </p>
-          <ul className={styles.hint}>
-            {preview.stages.map((stage) => (
-              <li key={stage.id}>
-                {stage.name}:{" "}
-                {stage.activities.map((activity) => activity.name).join(", ") ||
-                  "sem atividades"}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {selectedUnit ? <UnitContextCard unit={selectedUnit} /> : null}
     </PageContainer>
   );
 }

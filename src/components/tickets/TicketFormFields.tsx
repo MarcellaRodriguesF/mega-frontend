@@ -3,10 +3,13 @@
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
 import Textarea from "@/components/ui/Textarea/Textarea";
+import { Info, LinkSimple } from "@phosphor-icons/react";
+
 import type {
   TicketCatalogs,
   TicketReason,
   TicketStatus,
+  TicketUnitOption,
 } from "@/services/api/tickets/tickets.types";
 import styles from "./TicketFormFields.module.css";
 
@@ -31,7 +34,7 @@ interface TicketFormFieldsProps {
   ) => void;
   catalogs: TicketCatalogs;
   reasons: TicketReason[];
-  units: { id: string; name: string; companyId: string }[];
+  units: TicketUnitOption[];
   unitsLoading?: boolean;
   showStatus?: boolean;
   statusOptions?: { value: string; label: string }[];
@@ -53,6 +56,12 @@ export function localDateTimeToIso(value: string) {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
+/**
+ * Campos do chamado. O provedor segue a unidade: com unidade vinculada a um
+ * provedor (conectividade ativa), ele é preenchido e exibido somente leitura;
+ * sem esse vínculo (ou sem unidade), é escolhido manualmente. Trocar cliente
+ * ou unidade nunca mantém o provedor anterior. O backend aplica a mesma regra.
+ */
 export default function TicketFormFields({
   values,
   onChange,
@@ -65,6 +74,20 @@ export default function TicketFormFields({
   dateError,
   canEditClosedAt = true,
 }: TicketFormFieldsProps) {
+  const selectedUnit = units.find((unit) => unit.id === values.unitId) ?? null;
+  const unitProvider = selectedUnit?.provider ?? null;
+  // Chamado antigo cujo provedor difere do vínculo atual da unidade (edição).
+  const historicalProvider =
+    unitProvider && values.providerId && values.providerId !== unitProvider.id
+      ? catalogs.providers.find((provider) => provider.id === values.providerId) ?? null
+      : null;
+
+  function selectUnit(unitId: string) {
+    const unit = units.find((item) => item.id === unitId) ?? null;
+    onChange("unitId", unitId);
+    onChange("providerId", unit?.provider?.id ?? "");
+  }
+
   return (
     <div className={styles.fields}>
       <Input
@@ -85,6 +108,8 @@ export default function TicketFormFields({
         onChange={(event) => {
           onChange("companyId", event.target.value);
           onChange("unitId", "");
+          // O provedor vinha da unidade anterior: não pode ficar para o novo cliente.
+          if (unitProvider) onChange("providerId", "");
         }}
       />
       <Select
@@ -94,19 +119,48 @@ export default function TicketFormFields({
         placeholder={
           values.companyId ? "Nenhuma unidade" : "Selecione o cliente primeiro"
         }
-        options={units.map((unit) => ({ value: unit.id, label: unit.name }))}
-        onChange={(event) => onChange("unitId", event.target.value)}
+        options={[
+          { value: "", label: "Sem unidade" },
+          ...units.map((unit) => ({ value: unit.id, label: unit.name })),
+        ]}
+        onChange={(event) => selectUnit(event.target.value)}
       />
-      <Select
-        label="Provedor"
-        required
-        value={values.providerId}
-        options={catalogs.providers.map((provider) => ({
-          value: provider.id,
-          label: provider.name,
-        }))}
-        onChange={(event) => onChange("providerId", event.target.value)}
-      />
+      {unitProvider ? (
+        <div className={styles.providerField}>
+          <Input
+            label="Provedor"
+            value={historicalProvider?.name ?? unitProvider.name}
+            readOnly
+            aria-describedby="ticket-provider-source"
+          />
+          <p id="ticket-provider-source" className={styles.providerHint}>
+            <LinkSimple size={14} aria-hidden="true" />
+            {historicalProvider
+              ? `Provedor registrado neste chamado. A unidade hoje está vinculada a ${unitProvider.name}.`
+              : "Definido automaticamente pela unidade selecionada."}
+          </p>
+        </div>
+      ) : (
+        <div className={styles.providerField}>
+          <Select
+            label="Provedor"
+            required
+            value={values.providerId}
+            placeholder="Selecione o provedor"
+            options={catalogs.providers.map((provider) => ({
+              value: provider.id,
+              label: provider.name,
+            }))}
+            onChange={(event) => onChange("providerId", event.target.value)}
+          />
+          {selectedUnit ? (
+            <p className={styles.providerNotice} role="status">
+              <Info size={14} aria-hidden="true" />
+              Esta unidade não tem provedor vinculado. Selecione o provedor do chamado.
+            </p>
+          ) : null}
+        </div>
+      )}
       <Select
         label="Motivo"
         required

@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
 import DataTable from "@/components/ui/DataTable/DataTable";
 import Drawer from "@/components/layout/Drawer/Drawer";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import Input from "@/components/ui/Input/Input";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
@@ -457,35 +458,33 @@ export default function TicketsPage() {
             <p>Indicadores do período</p>
             <fieldset className={styles.dateGroup}>
               <legend>Data de abertura</legend>
-              <Input
+              <DatePicker
                 label="De"
-                type="date"
                 value={dashboardRange.openedFrom}
                 error={
                   invalidDashboardRange
                     ? "A data inicial deve anteceder a data final."
                     : undefined
                 }
-                onChange={(event) =>
+                onChange={(value) =>
                   setDashboardRange((range) => ({
                     ...range,
-                    openedFrom: event.target.value,
+                    openedFrom: value,
                   }))
                 }
               />
-              <Input
+              <DatePicker
                 label="Até"
-                type="date"
                 value={dashboardRange.openedTo}
                 error={
                   invalidDashboardRange
                     ? "A data final deve suceder a data inicial."
                     : undefined
                 }
-                onChange={(event) =>
+                onChange={(value) =>
                   setDashboardRange((range) => ({
                     ...range,
-                    openedTo: event.target.value,
+                    openedTo: value,
                   }))
                 }
               />
@@ -819,9 +818,8 @@ export default function TicketsPage() {
           />
           <fieldset className={styles.dateGroup}>
             <legend>Período de abertura</legend>
-            <Input
+            <DatePicker
               label="De"
-              type="date"
               value={draftFilters.openedFrom ?? ""}
               error={
                 draftFilters.openedFrom &&
@@ -830,16 +828,15 @@ export default function TicketsPage() {
                   ? "Data inicial posterior à final."
                   : undefined
               }
-              onChange={(event) =>
+              onChange={(value) =>
                 setDraftFilters((current) => ({
                   ...current,
-                  openedFrom: event.target.value || undefined,
+                  openedFrom: value || undefined,
                 }))
               }
             />
-            <Input
+            <DatePicker
               label="Até"
-              type="date"
               value={draftFilters.openedTo ?? ""}
               error={
                 draftFilters.openedFrom &&
@@ -848,19 +845,18 @@ export default function TicketsPage() {
                   ? "Data final anterior à inicial."
                   : undefined
               }
-              onChange={(event) =>
+              onChange={(value) =>
                 setDraftFilters((current) => ({
                   ...current,
-                  openedTo: event.target.value || undefined,
+                  openedTo: value || undefined,
                 }))
               }
             />
           </fieldset>
           <fieldset className={styles.dateGroup}>
             <legend>Período de conclusão</legend>
-            <Input
+            <DatePicker
               label="De"
-              type="date"
               value={draftFilters.closedFrom ?? ""}
               error={
                 draftFilters.closedFrom &&
@@ -869,16 +865,15 @@ export default function TicketsPage() {
                   ? "Data inicial posterior à final."
                   : undefined
               }
-              onChange={(event) =>
+              onChange={(value) =>
                 setDraftFilters((current) => ({
                   ...current,
-                  closedFrom: event.target.value || undefined,
+                  closedFrom: value || undefined,
                 }))
               }
             />
-            <Input
+            <DatePicker
               label="Até"
-              type="date"
               value={draftFilters.closedTo ?? ""}
               error={
                 draftFilters.closedFrom &&
@@ -887,10 +882,10 @@ export default function TicketsPage() {
                   ? "Data final anterior à inicial."
                   : undefined
               }
-              onChange={(event) =>
+              onChange={(value) =>
                 setDraftFilters((current) => ({
                   ...current,
-                  closedTo: event.target.value || undefined,
+                  closedTo: value || undefined,
                 }))
               }
             />

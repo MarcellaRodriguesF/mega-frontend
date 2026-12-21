@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: var(--page-content-gap);
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
 }
 
@@ -12,6 +13,10 @@
   align-items: center;
   gap: var(--spacing-2);
   flex-wrap: wrap;
+}
+
+.drawerActions {
+  justify-content: flex-end;
 }
 
 .facts {
@@ -28,20 +33,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.column {
-  display: grid;
-  align-content: start;
-  gap: var(--section-gap);
-  min-width: 0;
-}
-
-.sections {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: var(--section-gap);
-}
-
 .metricValue {
   display: block;
   color: var(--color-primary);
@@ -56,117 +47,102 @@
   margin-top: var(--spacing-3);
   accent-color: var(--color-primary);
 }
-.stages {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+
+/* Visão geral: etapas e atualizações (esquerda, mais larga) + unidade. */
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--section-gap);
 }
 
-.stage + .stage {
-  border-top: 1px solid var(--color-border);
-}
-
-.stageHeader {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-2) var(--spacing-3);
-}
-
-.stageMeter {
-  padding: 0 var(--spacing-5) var(--spacing-2);
-}
-
-.stageMeter progress {
-  display: block;
-  width: 100%;
-  height: 6px;
-  accent-color: var(--color-primary);
-}
-
-.stageToggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--spacing-3);
+.column {
+  display: grid;
+  align-content: start;
+  gap: var(--section-gap);
   min-width: 0;
-  padding: var(--spacing-2);
-  border: 0;
+}
+
+.stageList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stageList > li {
+  padding: var(--spacing-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.stageList > li:first-child {
+  padding-top: 0;
+}
+
+.stageList > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* Etapas e atividades: largura total, uma seção abaixo da outra. */
+.workPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+  min-width: 0;
+}
+
+.lifecycleBanner {
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid color-mix(in srgb, var(--color-information) 30%, var(--color-border));
   border-radius: var(--radius-md);
-  background: transparent;
+  background: color-mix(in srgb, var(--color-information) 6%, var(--color-surface));
   color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.stageToggle:hover,
-.stageToggle:focus-visible {
-  background: var(--color-muted-surface);
-  outline: none;
-}
-
-.stageName {
-  flex: 1;
-  min-width: 0;
-  font-weight: var(--font-weight-semibold);
-}
-
-.stageCount,
-.stageProgress {
-  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  white-space: nowrap;
-}
-
-.rowActions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--spacing-1);
-}
-
-.stageContent {
-  padding: 0 var(--spacing-5) var(--spacing-4);
-  border-top: 1px solid var(--color-border);
-}
-
-.addActivity {
-  display: flex;
-  justify-content: flex-start;
-  padding-top: var(--spacing-3);
-}
-
-.listActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-2);
-}
-
-.listActions a {
-  color: var(--color-primary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.activitySubtitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-2);
-}
-
-.note {
-  margin-top: var(--spacing-3);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
   line-height: 1.5;
 }
 
-.drawerActions {
-  justify-content: flex-end;
+/* Avisos do ciclo de vida (Entrega 4). */
+.lifecycleNotice {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.drawerNote {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.dateRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-3);
+}
+
+.readOnlyFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: var(--spacing-3);
+  border-radius: var(--radius-md);
+  background: var(--color-muted-surface);
+}
+
+.readOnlyFacts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.readOnlyFacts dd {
+  margin: 2px 0 0;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 1024px) {
@@ -174,8 +150,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .sections {
-    grid-template-columns: 1fr;
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -190,39 +166,17 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stageHeader {
-    align-items: flex-start;
-  }
-
-  .stageToggle {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .stageName {
-    flex-basis: calc(100% - 36px);
-  }
-
-  .stageContent {
-    padding-right: var(--spacing-3);
-    padding-left: var(--spacing-3);
-  }
-
-  .listActions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
   .headerActions {
     width: 100%;
   }
-}
-.historyPagination { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-top: 1rem; color: var(--color-text-secondary); font-size: .8rem; }
-@media (max-width: 640px) { .historyPagination { justify-content: space-between; flex-wrap: wrap; } }
 
-/* Entrega 4: avisos do ciclo de vida (tokens existentes). */
-.lifecycleNotice {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  .readOnlyFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .dateRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

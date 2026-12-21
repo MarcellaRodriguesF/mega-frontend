@@ -29,9 +29,27 @@ interface ProviderDocumentDrawerProps {
   mode?: "create" | "edit";
   document?: DocumentFormRecord;
   unitOptions?: SelectOption[];
-  entityLabel?: "provedor" | "empresa" | "unidade";
+  entityLabel?: "provedor" | "empresa" | "unidade" | "implantação";
+  /** Categoria fixa no lugar do "tipo" livre (documentos de implantação). */
+  categoryOptions?: SelectOption[];
+  showObservations?: boolean;
+  nameRequired?: boolean;
+  /** Na edição, permite trocar o arquivo (falso quando a API só edita metadados). */
+  fileReplaceable?: boolean;
 }
 
+const ENTITY_TARGET: Record<NonNullable<ProviderDocumentDrawerProps["entityLabel"]>, string> = {
+  provedor: "ao provedor",
+  empresa: "à empresa",
+  unidade: "à unidade",
+  "implantação": "à implantação",
+};
+
+/**
+ * Drawer de documento compartilhado (empresas, unidades, provedores e
+ * implantações). As opções só ajustam campos; o padrão é o comportamento
+ * original de empresa/unidade/provedor.
+ */
 export default function ProviderDocumentDrawer({
   open,
   onClose,
@@ -41,6 +59,10 @@ export default function ProviderDocumentDrawer({
   document,
   unitOptions,
   entityLabel = "provedor",
+  categoryOptions,
+  showObservations = true,
+  nameRequired = true,
+  fileReplaceable = true,
 }: ProviderDocumentDrawerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -74,7 +96,7 @@ export default function ProviderDocumentDrawer({
       description={
         isEditing
           ? "Atualize os dados deste documento."
-          : `Preencha os dados para adicionar um documento ${entityLabel === "empresa" ? "à empresa" : entityLabel === "unidade" ? "à unidade" : "ao provedor"}.`
+          : `Preencha os dados para adicionar um documento ${ENTITY_TARGET[entityLabel]}.`
       }
       footer={
         <>
@@ -102,6 +124,10 @@ export default function ProviderDocumentDrawer({
         requireFile={!isEditing}
         currentFileName={document?.fileName}
         unitOptions={unitOptions}
+        categoryOptions={categoryOptions}
+        showObservations={showObservations}
+        nameRequired={nameRequired}
+        showFile={!isEditing || fileReplaceable}
       />
     </Drawer>
   );

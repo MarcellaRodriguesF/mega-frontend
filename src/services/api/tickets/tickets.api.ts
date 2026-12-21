@@ -10,6 +10,7 @@ import type {
   TicketReason,
   TicketStats,
   TicketStatus,
+  TicketUnitOption,
   TicketWrite,
 } from "./tickets.types";
 
@@ -36,9 +37,9 @@ async function download(path: string, fallbackName: string) {
 export const ticketsApi = {
   catalogs: () => apiClient.get<ApiSuccess<TicketCatalogs>>("/tickets/catalog"),
   units: (companyId: string) =>
-    apiClient.get<
-      ApiSuccess<{ id: string; name: string; companyId: string }[]>
-    >(`/tickets/catalog/companies/${companyId}/units`),
+    apiClient.get<ApiSuccess<TicketUnitOption[]>>(
+      `/tickets/catalog/companies/${companyId}/units`,
+    ),
   reasons: (includeInactive = false) =>
     apiClient.get<ApiSuccess<TicketReason[]>>(
       `/tickets/reasons${queryString({ includeInactive: includeInactive ? "true" : undefined })}`,

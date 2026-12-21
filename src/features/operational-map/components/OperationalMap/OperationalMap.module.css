@@ -1,0 +1,881 @@
+/* Mapa Operacional (aba Mapa de Unidades). Só tokens existentes. */
+
+.root {
+  --tone-unit: var(--color-primary);
+  --tone-implementation: var(--color-information);
+  --tone-activity: var(--color-alert);
+  --tone-late: var(--color-error);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.toneUnit {
+  color: var(--tone-unit);
+}
+
+.toneImplementation {
+  color: var(--tone-implementation);
+}
+
+.toneActivity {
+  color: var(--tone-activity);
+}
+
+/* ------------------------------------------------------------------ */
+/* Barra de camadas e ações                                            */
+/* ------------------------------------------------------------------ */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-3);
+}
+
+.layers,
+.toolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.layerToggle,
+.toolButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 40px;
+  padding: 0 var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.layerToggle:hover,
+.toolButton:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+}
+
+.layerToggle:focus-visible,
+.toolButton:focus-visible,
+.iconButton:focus-visible,
+.locationButton:focus-visible,
+.linkButton:focus-visible,
+.recordTitle:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.layerToggle[aria-pressed="true"],
+.toolButton[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+/* Camada desligada: ícone e contagem esmaecidos. */
+.layerToggle[aria-pressed="false"] .layerSwatch,
+.layerToggle[aria-pressed="false"] .layerCount {
+  opacity: 0.45;
+}
+
+.toolButton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.layerSwatch {
+  display: inline-flex;
+}
+
+.layerCount {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-muted-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Filtros                                                             */
+/* ------------------------------------------------------------------ */
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--spacing-3);
+}
+
+.filterFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin-top: var(--spacing-3);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.notice {
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid color-mix(in srgb, var(--color-alert) 35%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-alert) 8%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+/* ------------------------------------------------------------------ */
+/* Quadro do mapa                                                      */
+/* ------------------------------------------------------------------ */
+
+.frame {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  /* Quase a altura da janela: ao rolar até o mapa, ele ocupa a tela útil. */
+  height: clamp(460px, calc(100dvh - 180px), 900px);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-muted-surface);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.canvasState {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--color-muted-surface);
+}
+
+/* Enquadrar e tela cheia, abaixo do seletor de tipo de mapa do Google. */
+.mapControls {
+  position: absolute;
+  top: 58px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+/* Tela cheia do módulo inteiro: o mapa ocupa a altura que sobra. */
+.root:fullscreen {
+  height: 100%;
+  padding: var(--spacing-4);
+  overflow: auto;
+  background: var(--color-background);
+}
+
+.root:fullscreen .frame {
+  flex: 1;
+  height: auto;
+  min-height: 360px;
+}
+
+.fetching {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 2;
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  transform: translateX(-50%);
+}
+
+.emptyOverlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  max-width: calc(100% - 32px);
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  transform: translate(-50%, -50%);
+}
+
+/* Aviso de configuração do Google: faixa acima do quadro do mapa. */
+.mapError {
+  display: flex;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: 1px solid color-mix(in srgb, var(--color-error) 35%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-error) 5%, var(--color-surface));
+  color: var(--color-error);
+}
+
+.mapError > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.mapError div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.mapError strong {
+  color: var(--color-error);
+}
+
+.dismiss {
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-start;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin: -4px -4px 0 auto;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.dismiss:hover {
+  background: var(--color-muted-surface);
+}
+
+.dismiss:focus-visible {
+  outline: var(--focus-outline);
+}
+
+@media (pointer: coarse) {
+  .dismiss {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Legenda */
+.legend {
+  position: absolute;
+  bottom: 28px;
+  left: 10px;
+  z-index: 2;
+  max-width: calc(100% - 80px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  font-size: var(--font-size-xs);
+}
+
+.legend summary {
+  min-height: 32px;
+  padding: 7px 10px;
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.legend ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 10px 10px;
+  list-style: none;
+  color: var(--color-text-secondary);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendSwatch {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.legendLate {
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--tone-late);
+}
+
+.legendCluster {
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ------------------------------------------------------------------ */
+/* Marcadores (DOM criado pela camada OverlayView)                     */
+/* ------------------------------------------------------------------ */
+
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.marker {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  /* Ponta do marcador exatamente sobre a coordenada. */
+  transform: translate(-50%, calc(-100% - 7px));
+}
+
+.markerBody {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.markerBody::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 7px solid var(--color-surface);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 0 var(--color-border));
+}
+
+.marker:hover .markerBody {
+  border-color: var(--color-primary);
+}
+
+.marker:focus-visible {
+  outline: none;
+}
+
+.marker:focus-visible .markerBody {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.markerSelected {
+  z-index: 2;
+}
+
+.markerSelected .markerBody {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 0 0 2px var(--color-primary),
+    var(--shadow-md);
+}
+
+.markerAlert .markerBody {
+  border-color: color-mix(in srgb, var(--tone-late) 55%, var(--color-border));
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 7px;
+  color: var(--color-brand-white);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Formas distintas por tipo, além da cor. */
+.chipUnit {
+  width: 26px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--tone-unit);
+  color: var(--color-brand-white);
+}
+
+.chipImplementation {
+  border-radius: 6px;
+  background: var(--tone-implementation);
+  color: var(--color-brand-white);
+}
+
+.chipActivity {
+  border-radius: var(--radius-full);
+  background: var(--tone-activity);
+  color: var(--color-brand-white);
+}
+
+/* Atraso ou bloqueio: anel vermelho no contador. */
+.chipLate {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--tone-late);
+  margin: 0 3px;
+}
+
+.cluster {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 3px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-surface));
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  box-shadow: var(--shadow-sm);
+}
+
+.cluster:hover {
+  background: var(--color-primary-hover);
+}
+
+.cluster:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 3px;
+}
+
+.clusterAlert {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--tone-late);
+}
+
+/* Toque: marcadores com área mínima de 44px. */
+@media (pointer: coarse) {
+  .chip {
+    height: 34px;
+    min-width: 34px;
+  }
+
+  .chipUnit {
+    width: 34px;
+  }
+
+  .cluster {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Painel de detalhes                                                  */
+/* ------------------------------------------------------------------ */
+
+.panel {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 46%);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panelHeading {
+  min-width: 0;
+}
+
+.panelTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.panelSubtitle {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-5);
+  padding: var(--spacing-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-2) var(--spacing-3);
+  margin: 0;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.field dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.recordHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.recordIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.recordTitle {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.recordTitle:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.issue,
+.blocked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--font-size-xs);
+}
+
+.issue {
+  color: var(--color-text-secondary);
+}
+
+.blocked {
+  color: var(--color-error);
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.linkButton:hover {
+  border-color: var(--color-primary);
+}
+
+.locationList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.locationButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.locationButton:hover {
+  border-color: var(--color-primary);
+  background: var(--color-muted-surface);
+}
+
+.locationName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.locationMeta {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.alertIcon {
+  color: var(--tone-late);
+}
+
+/* ------------------------------------------------------------------ */
+/* Larguras menores (medidas pelo próprio quadro do mapa)              */
+/* ------------------------------------------------------------------ */
+
+@container (max-width: 760px) {
+  /* Folha inferior em vez de painel lateral. */
+  .panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 72%;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tablet e telas de toque: alvos de 44px. */
+@media (max-width: 1024px), (pointer: coarse) {
+  .layerToggle,
+  .toolButton {
+    min-height: 44px;
+  }
+
+  .iconButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .legend summary {
+    min-height: 44px;
+    padding: 13px 12px;
+  }
+
+  .linkButton {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .frame {
+    height: clamp(380px, 68dvh, 600px);
+  }
+
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .layers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .layerToggle {
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 var(--spacing-2);
+    border-radius: var(--radius-md);
+  }
+
+  .toolbarActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+  }
+
+  .toolbarActions:has(> :nth-child(2):last-child) {
+    grid-template-columns: 1fr auto;
+  }
+
+  .toolButton {
+    justify-content: center;
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (max-width: 420px) {
+  /* Rótulo curto das camadas no celular: ícone + contagem continuam visíveis. */
+  .layerToggle {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 56px;
+    font-size: var(--font-size-xs);
+  }
+
+  .toolbarActions {
+    grid-template-columns: 1fr auto;
+  }
+
+  .toolbarActions:has(> :nth-child(3)) > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

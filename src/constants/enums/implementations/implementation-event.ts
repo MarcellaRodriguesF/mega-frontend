@@ -57,6 +57,9 @@ const FIELD_LABELS: Record<string, string> = {
   role: "Papel",
   category: "Categoria",
   order: "Ordem",
+  receivedAt: "Recebimento em",
+  originalName: "Arquivo",
+  originalExpectedCompletionAt: "Previsão original",
 };
 
 const VALUE_LABELS: Record<string, string> = {
@@ -68,6 +71,10 @@ const VALUE_LABELS: Record<string, string> = {
   NOT_STARTED: "Não iniciada",
   EXECUTOR: "Executor",
   SUPERVISOR: "Supervisor",
+  PROPOSAL: "Proposta",
+  CONTRACT: "Contrato",
+  REFERENCE_SCHEDULE: "Cronograma de referência",
+  OTHER: "Outro",
 };
 
 // Identificadores internos não ajudam quem lê o histórico.
@@ -88,6 +95,49 @@ function formatValue(value: unknown): string {
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "number") return String(value);
   return "";
+}
+
+function isDisplayable(key: string, value: unknown) {
+  return !HIDDEN_FIELDS.test(key) && (typeof value !== "object" || value === null);
+}
+
+/**
+ * Alterações legíveis de um evento: um item por campo, com valor anterior e
+ * novo (quando houver). Ignora ids e estruturas aninhadas; nunca expõe JSON.
+ */
+export function eventChanges(previous: unknown, next: unknown) {
+  const before = previous && typeof previous === "object" && !Array.isArray(previous) ? (previous as Record<string, unknown>) : {};
+  const after = next && typeof next === "object" && !Array.isArray(next) ? (next as Record<string, unknown>) : {};
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return (
+    keys
+      // Só campos com rótulo em português: chaves técnicas não chegam à tela
+      // (continuam gravadas no evento para auditoria).
+      .filter((key) => FIELD_LABELS[key] !== undefined)
+      .filter((key) => isDisplayable(key, before[key]) && isDisplayable(key, after[key]))
+      .filter((key) => (key in before && key in after ? before[key] !== after[key] : true))
+      .map((key) => ({
+        label: FIELD_LABELS[key],
+        before: key in before ? formatValue(before[key]) : null,
+        after: key in after ? formatValue(after[key]) : null,
+      }))
+  );
+}
+
+export type EventCategory = "assignment" | "receipt" | "forecast" | "cancel" | "complete" | "document" | "structure" | "activity" | "import" | "update";
+
+/** Categoria visual do evento (ícone/cor da timeline). Não altera o evento. */
+export function implementationEventCategory(eventType: string): EventCategory {
+  if (eventType.startsWith("RESPONSIBLE_")) return "assignment";
+  if (eventType === "IMPLEMENTATION_RECEIVED") return "receipt";
+  if (eventType === "IMPLEMENTATION_FORECAST_UPDATED") return "forecast";
+  if (eventType === "IMPLEMENTATION_CANCELLED") return "cancel";
+  if (eventType === "IMPLEMENTATION_COMPLETED" || eventType === "ACTIVITY_COMPLETED" || eventType === "STAGE_COMPLETED") return "complete";
+  if (eventType.startsWith("DOCUMENT_")) return "document";
+  if (eventType.startsWith("STAGE")) return "structure";
+  if (eventType === "SCHEDULE_IMPORTED") return "import";
+  if (eventType.startsWith("ACTIVITY_")) return "activity";
+  return "update";
 }
 
 /** "Campo: valor · Campo: valor", sem ids nem JSON. Vazio quando não há nada legível. */

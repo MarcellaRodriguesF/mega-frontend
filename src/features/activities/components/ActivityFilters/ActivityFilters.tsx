@@ -3,6 +3,7 @@
 import FilterPanel from "@/components/ui/FilterPanel/FilterPanel";
 
 import Button from "@/components/ui/Button/Button";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
 import {
@@ -129,19 +130,17 @@ export default function ActivityFilters({
           ]}
           onChange={select("supervisorId")}
         />
-        <Input
+        <DatePicker
           label="Período: de"
-          type="date"
           value={filters.from ?? ""}
           max={filters.to || undefined}
-          onChange={(event) => onChange("from", event.target.value)}
+          onChange={(value) => onChange("from", value)}
         />
-        <Input
+        <DatePicker
           label="Período: até"
-          type="date"
           value={filters.to ?? ""}
           min={filters.from || undefined}
-          onChange={(event) => onChange("to", event.target.value)}
+          onChange={(value) => onChange("to", value)}
         />
         <Select
           label="Vínculo"

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import DataTable from "@/components/ui/DataTable/DataTable";
 import IconButton from "@/components/ui/IconButton/IconButton";
-import type { TableFilterOption } from "@/components/ui/TableFilters/TableFilters";
+import type { TableFilterOption } from "@/components/ui/DataTable/DataTable.types";
 import styles from "./DocumentTable.module.css";
 
 export interface DocumentTableItem {

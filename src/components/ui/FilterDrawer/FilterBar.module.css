@@ -1,0 +1,63 @@
+.bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  min-width: 0;
+  margin-bottom: var(--spacing-4);
+}
+
+.tags {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+  margin-left: auto;
+}
+
+.button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Com controles à esquerda: uma linha de controles e as tags logo abaixo. */
+.withLeading {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.leading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.withLeading .tags {
+  order: 3;
+  flex-basis: 100%;
+}
+
+@media (max-width: 640px) {
+  .bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .withLeading {
+    flex-direction: column;
+  }
+
+  .actions {
+    margin-left: 0;
+  }
+
+  .button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}

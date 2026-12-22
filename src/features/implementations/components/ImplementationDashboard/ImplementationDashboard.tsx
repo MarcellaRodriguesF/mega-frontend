@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { CaretRight } from "@phosphor-icons/react";
 
-import Button from "@/components/ui/Button/Button";
+import { formatPeriod, type ActiveFilter } from "@/components/ui/ActiveFilterTags/ActiveFilterTags";
 import Card from "@/components/ui/Card/Card";
 import DatePicker from "@/components/ui/DatePicker/DatePicker";
+import FilterBar from "@/components/ui/FilterDrawer/FilterBar";
+import FilterDrawer, { FilterDrawerGroup } from "@/components/ui/FilterDrawer/FilterDrawer";
+import { useFilterDraft } from "@/components/ui/FilterDrawer/useFilterDraft";
 import PageState from "@/components/ui/PageState/PageState";
 import Select from "@/components/ui/Select/Select";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
@@ -50,17 +53,21 @@ export default function ImplementationDashboard() {
     queryFn: () => implementationsApi.dashboard(appliedFilters),
   });
   const data = query.data?.data;
-  const activeCount = Object.values(filters).filter(Boolean).length;
+  const { open, draft, setDraft, patch, openDrawer, close } = useFilterDraft(filters);
+  const invalidPeriod = Boolean(draft.from && draft.to && draft.from > draft.to);
 
+  // Remover uma tag aplica na hora (só aquele filtro).
   function set(key: keyof typeof EMPTY_FILTERS, value: string) {
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
+  // Campos do drawer editam só o rascunho.
   function selectProps(key: keyof typeof EMPTY_FILTERS, allLabel: string, options: { value: string; label: string }[]) {
     return {
-      value: filters[key] || ALL,
+      value: draft[key] || ALL,
+      placeholder: null,
       options: [{ value: ALL, label: allLabel }, ...options],
-      onChange: (event: { target: { value: string } }) => set(key, event.target.value === ALL ? "" : event.target.value),
+      onChange: (event: { target: { value: string } }) => patch({ [key]: event.target.value === ALL ? "" : event.target.value }),
     };
   }
 
@@ -75,6 +82,18 @@ export default function ImplementationDashboard() {
     );
   }
 
+  // Tags dos filtros aplicados (nunca o rascunho do drawer).
+  const optionLabel = (options: { id: string; name: string }[], id: string) =>
+    options.find((item) => item.id === id)?.name;
+  const activeFilters: ActiveFilter[] = [
+    filters.responsibleId && { key: "responsibleId", label: "Responsável geral", value: optionLabel(data.filterOptions.responsibles, filters.responsibleId) ?? "Responsável selecionado", onRemove: () => set("responsibleId", "") },
+    filters.companyId && { key: "companyId", label: "Cliente", value: optionLabel(data.filterOptions.companies, filters.companyId) ?? "Cliente selecionado", onRemove: () => set("companyId", "") },
+    filters.unitId && { key: "unitId", label: "Unidade", value: optionLabel(data.filterOptions.units, filters.unitId) ?? "Unidade selecionada", onRemove: () => set("unitId", "") },
+    filters.status && { key: "status", label: "Status", value: STATUS_OPTIONS.find((option) => option.value === filters.status)?.label ?? filters.status, onRemove: () => set("status", "") },
+    filters.deadline && { key: "deadline", label: "Situação do prazo", value: DEADLINE_OPTIONS.find((option) => option.value === filters.deadline)?.label ?? filters.deadline, onRemove: () => set("deadline", "") },
+    (filters.from || filters.to) && { key: "period", label: "Previsão", value: formatPeriod(filters.from, filters.to), onRemove: () => setFilters((current) => ({ ...current, from: "", to: "" })) },
+  ].filter((item): item is ActiveFilter => Boolean(item));
+
   const metrics = [
     { label: "Ativas", value: data.counts.active, tone: "neutral" },
     { label: "Atrasadas", value: data.counts.overdue, tone: "danger" },
@@ -86,59 +105,66 @@ export default function ImplementationDashboard() {
 
   return (
     <div className={styles.root}>
-      <Card
-        title="Filtros do painel"
-        description="O período considera a previsão operacional atual."
-        display="default"
-        actions={
-          activeCount ? (
-            <Button variant="outline" text={`Limpar filtros (${activeCount})`} onClick={() => setFilters(EMPTY_FILTERS)} />
-          ) : undefined
-        }
+      <FilterBar
+        className={styles.filterBar}
+        activeFilters={activeFilters}
+        onClearAll={() => setFilters(EMPTY_FILTERS)}
+        onOpen={openDrawer}
+      />
+
+      <FilterDrawer
+        open={open}
+        onClose={close}
+        title="Filtrar painel"
+        applyDisabled={invalidPeriod}
+        applyDisabledReason="Corrija o período: a data inicial deve ser anterior à final."
+        onClear={() => setDraft(EMPTY_FILTERS)}
+        onApply={() => {
+          setFilters(draft);
+          close();
+        }}
       >
-        <div className={styles.filters}>
-          <Select
-            label="Responsável"
-            {...selectProps(
-              "responsibleId",
-              "Todos os responsáveis",
-              data.filterOptions.responsibles.map((item) => ({ value: item.id, label: item.name })),
-            )}
+        <Select
+          label="Responsável geral"
+          {...selectProps(
+            "responsibleId",
+            "Todos os responsáveis",
+            data.filterOptions.responsibles.map((item) => ({ value: item.id, label: item.name })),
+          )}
+        />
+        <Select
+          label="Cliente"
+          {...selectProps(
+            "companyId",
+            "Todos os clientes",
+            data.filterOptions.companies.map((item) => ({ value: item.id, label: item.name })),
+          )}
+        />
+        <Select
+          label="Unidade"
+          {...selectProps(
+            "unitId",
+            "Todas as unidades",
+            data.filterOptions.units.map((item) => ({ value: item.id, label: item.name })),
+          )}
+        />
+        <Select label="Status" {...selectProps("status", "Todos os status", STATUS_OPTIONS)} />
+        <Select label="Situação do prazo" {...selectProps("deadline", "Qualquer situação", DEADLINE_OPTIONS)} />
+        <FilterDrawerGroup legend="Previsão operacional atual">
+          <DatePicker
+            label="A partir de"
+            value={draft.from}
+            invalid={invalidPeriod}
+            onChange={(value) => patch({ from: value })}
           />
-          <Select
-            label="Cliente"
-            {...selectProps(
-              "companyId",
-              "Todos os clientes",
-              data.filterOptions.companies.map((item) => ({ value: item.id, label: item.name })),
-            )}
+          <DatePicker
+            label="Até"
+            value={draft.to}
+            invalid={invalidPeriod}
+            onChange={(value) => patch({ to: value })}
           />
-          <Select
-            label="Unidade"
-            {...selectProps(
-              "unitId",
-              "Todas as unidades",
-              data.filterOptions.units.map((item) => ({ value: item.id, label: item.name })),
-            )}
-          />
-          <Select label="Status" {...selectProps("status", "Todos os status", STATUS_OPTIONS)} />
-          <Select label="Situação do prazo" {...selectProps("deadline", "Qualquer situação", DEADLINE_OPTIONS)} />
-          <div className={styles.period}>
-            <DatePicker
-              label="Previsão a partir de"
-              value={filters.from}
-              max={filters.to || undefined}
-              onChange={(value) => set("from", value)}
-            />
-            <DatePicker
-              label="Previsão até"
-              value={filters.to}
-              min={filters.from || undefined}
-              onChange={(value) => set("to", value)}
-            />
-          </div>
-        </div>
-      </Card>
+        </FilterDrawerGroup>
+      </FilterDrawer>
 
       <div className={styles.metrics} aria-label="Indicadores das implantações filtradas">
         {metrics.map((metric) => (

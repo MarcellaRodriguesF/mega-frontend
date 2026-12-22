@@ -106,6 +106,8 @@ export const MONTH_NAMES = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
+export const MONTH_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
 export const WEEKDAY_SHORT = ["D", "S", "T", "Q", "Q", "S", "S"];
 export const WEEKDAY_LONG = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 
@@ -114,4 +116,55 @@ export function longDateLabel(iso: string) {
   if (!parsed) return iso;
   const weekday = new Date(Date.UTC(parsed.year, parsed.monthIndex, parsed.day)).getUTCDay();
   return `${WEEKDAY_LONG[weekday]}, ${parsed.day} de ${MONTH_NAMES[parsed.monthIndex].toLowerCase()} de ${parsed.year}`;
+}
+
+/* ---------- Data e hora ("AAAA-MM-DDTHH:mm", horário local) ---------- */
+
+const TIME = /^(\d{2}):(\d{2})$/;
+
+/** "HH:mm" entre 00:00 e 23:59. */
+export function isValidTime(value: string) {
+  const match = TIME.exec(value);
+  return Boolean(match && Number(match[1]) <= 23 && Number(match[2]) <= 59);
+}
+
+/** Máscara de digitação da hora: só dígitos, com os dois-pontos inseridos. */
+export function maskTime(text: string) {
+  const digits = text.replace(/\D/g, "").slice(0, 4);
+  return digits.length <= 2 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+/** Soma minutos dentro do mesmo dia (23:59 + 1 -> 00:00); sem hora, parte de 00:00. */
+export function addMinutesToTime(value: string, minutes: number) {
+  const match = TIME.exec(value);
+  const current = match && isValidTime(value) ? Number(match[1]) * 60 + Number(match[2]) : 0;
+  const next = (((current + minutes) % 1440) + 1440) % 1440;
+  return `${pad(Math.floor(next / 60))}:${pad(next % 60)}`;
+}
+
+/** "AAAA-MM-DDTHH:mm" -> partes; valores incompletos viram partes vazias. */
+export function splitDateTime(value: string | null | undefined) {
+  const date = value && isValidIso(value.slice(0, 10)) ? value.slice(0, 10) : "";
+  const time = value && isValidTime(value.slice(11, 16)) ? value.slice(11, 16) : "";
+  return { date, time };
+}
+
+/** Junta as partes; só devolve valor quando data e hora estão completas. */
+export function joinDateTime(date: string, time: string) {
+  return isValidIso(date) && isValidTime(time) ? `${date}T${time}` : "";
+}
+
+export function dateTimeToDisplay(value: string | null | undefined) {
+  const { date, time } = splitDateTime(value);
+  return date && time ? `${isoToDisplay(date)} ${time}` : "";
+}
+
+/** Primeiro e último dia do mês de `iso` (padrão: mês atual no relógio local). */
+export function monthRange(iso: string = todayIso()) {
+  const parsed = parseIso(iso);
+  if (!parsed) return { from: "", to: "" };
+  return {
+    from: toIso(parsed.year, parsed.monthIndex, 1),
+    to: toIso(parsed.year, parsed.monthIndex, daysInMonth(parsed.year, parsed.monthIndex)),
+  };
 }

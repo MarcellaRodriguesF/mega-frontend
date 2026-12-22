@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
@@ -13,10 +13,14 @@ import Tabs from "@/components/ui/Tabs/Tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { ACTIVITY_SITUATION_OPTIONS } from "@/constants/enums/activities/activity-deadline-status.enum";
-import { ImplementationWorkStatus } from "@/constants/enums/implementations/implementation-work-status.enum";
+import {
+  ImplementationWorkStatus,
+  ImplementationWorkStatusLabel,
+} from "@/constants/enums/implementations/implementation-work-status.enum";
+import { formatPeriod, type ActiveFilter } from "@/components/ui/ActiveFilterTags/ActiveFilterTags";
 import ActivityCentralList from "@/features/activities/components/ActivityCentralList/ActivityCentralList";
 import ActivityFilters, {
-  type ActivityFilterKey,
+  type ActivityDrawerFilters,
 } from "@/features/activities/components/ActivityFilters/ActivityFilters";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import type {
@@ -84,7 +88,6 @@ function ActivitiesCentral() {
 
   const current = useMemo(() => readFilters(new URLSearchParams(searchParams.toString())), [searchParams]);
   const { page, ...filters } = current;
-  const [searchDraft, setSearchDraft] = useState(current.search ?? "");
 
   function navigate(next: ActivityCentralFilters & { page?: number }) {
     const query = toSearch(next);
@@ -95,17 +98,6 @@ function ActivitiesCentral() {
     // Qualquer mudança de filtro volta para a primeira página.
     navigate({ ...filters, ...changes, page: 1 });
   }
-
-  // Busca aplicada após uma pausa na digitação.
-  useEffect(() => {
-    const value = searchDraft.trim();
-    if (value === (filters.search ?? "")) return;
-    const timer = window.setTimeout(() => {
-      navigate({ ...filters, search: value || undefined, page: 1 });
-    }, 400);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reage somente ao texto digitado
-  }, [searchDraft]);
 
   const catalogQuery = useQuery({
     queryKey: ["activities-catalog"],
@@ -155,7 +147,7 @@ function ActivitiesCentral() {
   );
   const returnQuery = toSearch({ ...filters, page });
 
-  function changeFilter(key: ActivityFilterKey, value: string) {
+  function changeFilter(key: keyof ActivityDrawerFilters, value: string) {
     const changes: Partial<ActivityCentralFilters> = { [key]: value || undefined };
     // Unidade e implantação dependem do cliente; implantação depende da unidade.
     if (key === "companyId") Object.assign(changes, { unitId: undefined, implementationId: undefined });
@@ -164,10 +156,28 @@ function ActivitiesCentral() {
     update(changes);
   }
 
+  // "Limpar todos" mantém a aba Todas/Minhas (escopo da tela, não filtro).
   function clearFilters() {
-    setSearchDraft("");
-    navigate({ assignee: "ALL", scope: "all" });
+    navigate({ assignee: filters.assignee ?? "ALL", scope: "all" });
   }
+
+  // Tags dos filtros aplicados (lidos da URL). Cada remoção é uma navegação só,
+  // com as mesmas dependências dos campos (cliente → unidade → implantação).
+  const catalog = catalogQuery.data?.data;
+  const nameOf = (items: { id: string; name: string }[] | undefined, id?: string) =>
+    items?.find((item) => item.id === id)?.name;
+  const activeFilters: ActiveFilter[] = [
+    filters.search && { key: "search", label: "Busca", value: filters.search, onRemove: () => update({ search: undefined }) },
+    filters.situation && { key: "situation", label: "Situação", value: ACTIVITY_SITUATION_OPTIONS.find((option) => option.value === filters.situation)?.label ?? filters.situation, onRemove: () => update({ situation: undefined }) },
+    filters.implementationId && { key: "implementationId", label: "Implantação", value: nameOf(catalog?.implementations, filters.implementationId) ?? "Implantação selecionada", onRemove: () => changeFilter("implementationId", "") },
+    filters.companyId && { key: "companyId", label: "Cliente", value: nameOf(catalog?.companies, filters.companyId) ?? "Cliente selecionado", onRemove: () => changeFilter("companyId", "") },
+    filters.unitId && { key: "unitId", label: "Unidade", value: nameOf(catalog?.units, filters.unitId) ?? "Unidade selecionada", onRemove: () => changeFilter("unitId", "") },
+    filters.status && { key: "status", label: "Status", value: ImplementationWorkStatusLabel(filters.status as ImplementationWorkStatus), onRemove: () => changeFilter("status", "") },
+    filters.executorId && { key: "executorId", label: "Executor", value: nameOf(catalog?.executors, filters.executorId) ?? "Executor selecionado", onRemove: () => changeFilter("executorId", "") },
+    filters.supervisorId && { key: "supervisorId", label: "Supervisor", value: nameOf(catalog?.supervisors, filters.supervisorId) ?? "Supervisor selecionado", onRemove: () => changeFilter("supervisorId", "") },
+    (filters.from || filters.to) && { key: "period", label: "Período", value: formatPeriod(filters.from, filters.to), onRemove: () => update({ from: undefined, to: undefined }) },
+    filters.scope && filters.scope !== "all" && { key: "scope", label: "Vínculo", value: filters.scope === "linked" ? "Vinculadas a implantação" : "Independentes", onRemove: () => changeFilter("scope", "") },
+  ].filter((item): item is ActiveFilter => Boolean(item));
 
   return (
     <PageContainer>
@@ -233,13 +243,14 @@ function ActivitiesCentral() {
 
       <ActivityFilters
         filters={filters}
-        searchDraft={searchDraft}
         catalog={catalogQuery.data?.data}
         summary={summary}
-        hasActiveFilters={hasActiveFilters}
-        onChange={changeFilter}
-        onSearchDraftChange={setSearchDraft}
-        onClear={clearFilters}
+        activeFilters={activeFilters}
+        // Aplicar: uma navegação só, mantendo a aba e o card de situação, e volta à página 1.
+        onApply={(draft) =>
+          navigate({ ...draft, assignee: filters.assignee, situation: filters.situation, page: 1 })
+        }
+        onClearAll={clearFilters}
       />
 
       {listQuery.isError ? (

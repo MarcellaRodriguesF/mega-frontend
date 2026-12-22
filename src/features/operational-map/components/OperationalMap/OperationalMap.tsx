@@ -14,8 +14,10 @@ import {
   X,
 } from "@phosphor-icons/react";
 
-import Button from "@/components/ui/Button/Button";
-import FilterPanel from "@/components/ui/FilterPanel/FilterPanel";
+import type { ActiveFilter } from "@/components/ui/ActiveFilterTags/ActiveFilterTags";
+import FilterBar from "@/components/ui/FilterDrawer/FilterBar";
+import FilterDrawer from "@/components/ui/FilterDrawer/FilterDrawer";
+import { useFilterDraft } from "@/components/ui/FilterDrawer/useFilterDraft";
 import PageState from "@/components/ui/PageState/PageState";
 import Select from "@/components/ui/Select/Select";
 import { ACTIVITY_SITUATION_OPTIONS } from "@/constants/enums/activities/activity-deadline-status.enum";
@@ -94,6 +96,7 @@ function FilterSelect({
       name={name}
       id={name}
       value={value || ALL}
+      placeholder={null}
       options={[{ value: ALL, label: allLabel }, ...options]}
       onChange={(event) => onChange(event.target.value === ALL ? undefined : event.target.value)}
     />
@@ -107,6 +110,14 @@ function Icon({ svg, className }: { svg: string; className?: string }) {
 
 export default function OperationalMap() {
   const [filters, setFilters] = useState<OperationalMapFilters>({});
+  const {
+    open: drawerOpen,
+    draft,
+    setDraft,
+    patch,
+    openDrawer,
+    close: closeDrawer,
+  } = useFilterDraft<OperationalMapFilters>(filters);
   const [layers, setLayers] = useState<LayerVisibility>({ units: true, implementations: true, activities: true });
   const [selection, setSelection] = useState<Selection>(null);
   const [fitSeq, setFitSeq] = useState(0);
@@ -171,23 +182,40 @@ export default function OperationalMap() {
     panel = { kind: "unlocated", implementations: unlocated.implementations, activities: unlocated.activities };
   }
 
-  const activityFilterValue = filters.activityStatus
-    ? `status:${filters.activityStatus}`
-    : filters.activitySituation
-      ? `situation:${filters.activitySituation}`
-      : "";
-  const activeFilterCount = Object.values(filters).filter(Boolean).length;
-  const unitOptions = (data?.options.units ?? []).filter((unit) => !filters.companyId || unit.companyId === filters.companyId);
+  const activityValue = (value: OperationalMapFilters) =>
+    value.activityStatus
+      ? `status:${value.activityStatus}`
+      : value.activitySituation
+        ? `situation:${value.activitySituation}`
+        : "";
+  const activityFilterValue = activityValue(filters);
+  const draftActivityValue = activityValue(draft);
+  const unitOptions = (data?.options.units ?? []).filter((unit) => !draft.companyId || unit.companyId === draft.companyId);
 
+  const compact = (value: OperationalMapFilters) => {
+    const next = { ...value };
+    for (const key of Object.keys(next) as (keyof OperationalMapFilters)[]) {
+      if (!next[key]) delete next[key];
+    }
+    return next;
+  };
+
+  // Remoção de uma tag: aplica na hora, só aquele filtro.
   function changeFilter(changes: Partial<OperationalMapFilters>) {
-    setFilters((current) => {
-      const next = { ...current, ...changes };
-      for (const key of Object.keys(next) as (keyof OperationalMapFilters)[]) {
-        if (!next[key]) delete next[key];
-      }
-      return next;
-    });
+    setFilters((current) => compact({ ...current, ...changes }));
   }
+
+  // Tags dos filtros aplicados; camadas são preferência de exibição, não filtro.
+  const optionName = (items: { id: string; name: string }[] | undefined, id?: string) =>
+    items?.find((item) => item.id === id)?.name;
+  const activeFilters: ActiveFilter[] = [
+    filters.companyId && { key: "companyId", label: "Cliente", value: optionName(data?.options.companies, filters.companyId) ?? "Cliente selecionado", onRemove: () => changeFilter({ companyId: undefined, unitId: undefined }) },
+    filters.unitId && { key: "unitId", label: "Unidade", value: optionName(data?.options.units, filters.unitId) ?? "Unidade selecionada", onRemove: () => changeFilter({ unitId: undefined }) },
+    filters.implementationSituation && { key: "implementationSituation", label: "Situação da implantação", value: IMPLEMENTATION_SITUATIONS.find((option) => option.value === filters.implementationSituation)?.label ?? filters.implementationSituation, onRemove: () => changeFilter({ implementationSituation: undefined }) },
+    activityFilterValue && { key: "activity", label: "Situação da atividade", value: ACTIVITY_FILTERS.find((option) => option.value === activityFilterValue)?.label ?? activityFilterValue, onRemove: () => changeFilter({ activityStatus: undefined, activitySituation: undefined }) },
+    filters.responsibleId && { key: "responsibleId", label: "Responsável geral", value: optionName(data?.options.responsibles, filters.responsibleId) ?? "Responsável selecionado", onRemove: () => changeFilter({ responsibleId: undefined }) },
+    filters.executorId && { key: "executorId", label: "Executor", value: optionName(data?.options.executors, filters.executorId) ?? "Executor selecionado", onRemove: () => changeFilter({ executorId: undefined }) },
+  ].filter((item): item is ActiveFilter => Boolean(item));
 
   function pickLocation(key: string) {
     setSelection({ kind: "location", key });
@@ -213,7 +241,13 @@ export default function OperationalMap() {
 
   return (
     <div ref={rootRef} className={styles.root}>
-      <div className={styles.toolbar}>
+      {/* Camadas e ações do mapa não são filtros: ficam na barra, fora do drawer. */}
+      <FilterBar
+        className={styles.toolbar}
+        activeFilters={activeFilters}
+        onClearAll={() => setFilters({})}
+        onOpen={openDrawer}
+        leading={
         <div className={styles.layers} role="group" aria-label="Camadas do mapa">
           {LAYERS.map((layer) => {
             const allowed = data?.layers[layer.key] ?? true;
@@ -233,6 +267,8 @@ export default function OperationalMap() {
             );
           })}
         </div>
+        }
+      >
         <div className={styles.toolbarActions}>
           {unlocated.total > 0 ? (
             <button
@@ -265,34 +301,43 @@ export default function OperationalMap() {
             <ArrowsClockwise size={16} aria-hidden="true" className={query.isFetching ? styles.spin : undefined} />
           </button>
         </div>
-      </div>
+      </FilterBar>
 
-      <FilterPanel activeCount={activeFilterCount}>
-        <div className={styles.filters}>
+      <FilterDrawer
+        open={drawerOpen}
+        onClose={closeDrawer}
+        title="Filtrar mapa"
+        description="Os filtros só serão aplicados após confirmar. As camadas continuam nos botões acima do mapa."
+        onClear={() => setDraft({})}
+        onApply={() => {
+          setFilters(compact(draft));
+          closeDrawer();
+        }}
+      >
           <FilterSelect
             label="Cliente"
             name="map-company"
             allLabel="Todos os clientes"
-            value={filters.companyId}
+            value={draft.companyId}
             options={(data?.options.companies ?? []).map((item) => ({ value: item.id, label: item.name }))}
-            onChange={(value) => changeFilter({ companyId: value, unitId: undefined })}
+            onChange={(value) => patch({ companyId: value, unitId: undefined })}
           />
           <FilterSelect
             label="Unidade"
             name="map-unit"
             allLabel="Todas as unidades"
-            value={filters.unitId}
+            value={draft.unitId}
             options={unitOptions.map((item) => ({ value: item.id, label: item.name }))}
-            onChange={(value) => changeFilter({ unitId: value })}
+            onChange={(value) => patch({ unitId: value })}
           />
           {data?.layers.implementations !== false ? (
             <FilterSelect
               label="Situação da implantação"
               name="map-implementation-situation"
               allLabel="Todas as abertas"
-              value={filters.implementationSituation}
+              value={draft.implementationSituation}
               options={IMPLEMENTATION_SITUATIONS}
-              onChange={(value) => changeFilter({ implementationSituation: value as MapImplementationSituation | undefined })}
+              onChange={(value) => patch({ implementationSituation: value as MapImplementationSituation | undefined })}
             />
           ) : null}
           {data?.layers.activities !== false ? (
@@ -300,11 +345,11 @@ export default function OperationalMap() {
               label="Situação da atividade"
               name="map-activity-situation"
               allLabel="Todas as pendentes"
-              value={activityFilterValue || undefined}
+              value={draftActivityValue || undefined}
               options={ACTIVITY_FILTERS}
               onChange={(value) => {
                 const [kind, option] = (value ?? "").split(":");
-                changeFilter({
+                patch({
                   activityStatus: kind === "status" ? (option as MapActivityStatus) : undefined,
                   activitySituation: kind === "situation" ? (option as ActivitySituation) : undefined,
                 });
@@ -313,12 +358,12 @@ export default function OperationalMap() {
           ) : null}
           {data?.layers.implementations !== false ? (
             <FilterSelect
-              label="Responsável"
+              label="Responsável geral"
               name="map-responsible"
               allLabel="Todos os responsáveis"
-              value={filters.responsibleId}
+              value={draft.responsibleId}
               options={(data?.options.responsibles ?? []).map((item) => ({ value: item.id, label: item.name }))}
-              onChange={(value) => changeFilter({ responsibleId: value })}
+              onChange={(value) => patch({ responsibleId: value })}
             />
           ) : null}
           {data?.layers.activities !== false ? (
@@ -326,21 +371,15 @@ export default function OperationalMap() {
               label="Executor"
               name="map-executor"
               allLabel="Todos os executores"
-              value={filters.executorId}
+              value={draft.executorId}
               options={(data?.options.executors ?? []).map((item) => ({ value: item.id, label: item.name }))}
-              onChange={(value) => changeFilter({ executorId: value })}
+              onChange={(value) => patch({ executorId: value })}
             />
           ) : null}
-        </div>
-        {activeFilterCount > 0 ? (
-          <div className={styles.filterFooter}>
-            <p className={styles.muted}>
-              Filtros de implantação e de atividade se combinam: cada camada mostra apenas os registros relacionados ao recorte.
-            </p>
-            <Button variant="outline" text="Limpar filtros" onClick={() => setFilters({})} />
-          </div>
-        ) : null}
-      </FilterPanel>
+        <p className={styles.muted}>
+          Filtros de implantação e de atividade se combinam: cada camada mostra apenas os registros relacionados ao recorte.
+        </p>
+      </FilterDrawer>
 
       {data && (data.truncated.implementations || data.truncated.activities) ? (
         <p className={styles.notice} role="status">

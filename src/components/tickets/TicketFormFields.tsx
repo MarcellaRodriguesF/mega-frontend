@@ -1,5 +1,6 @@
 "use client";
 
+import DateTimePicker from "@/components/ui/DateTimePicker/DateTimePicker";
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
 import Textarea from "@/components/ui/Textarea/Textarea";
@@ -204,22 +205,20 @@ export default function TicketFormFields({
       </div>
       <fieldset className={styles.dateRange}>
         <legend>Período do chamado</legend>
-        <Input
+        <DateTimePicker
           label="Abertura"
-          type="datetime-local"
           required
           value={values.openedAt}
-          onChange={(event) => onChange("openedAt", event.target.value)}
+          onChange={(value) => onChange("openedAt", value)}
         />
         {values.status === "CLOSED" ? (
           <div className={styles.dateField}>
-            <Input
+            <DateTimePicker
               label="Conclusão"
-              type="datetime-local"
               value={values.closedAt}
               error={dateError}
               disabled={!canEditClosedAt}
-              onChange={(event) => onChange("closedAt", event.target.value)}
+              onChange={(value) => onChange("closedAt", value)}
             />
             {values.status === "CLOSED" && !values.closedAt ? (
               <small>Se ficar vazia, será usada a data e hora atuais.</small>

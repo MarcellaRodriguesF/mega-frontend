@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import {
-  MagnifyingGlass,
   CaretLeft,
   CaretRight,
   ArrowsDownUp,
@@ -11,7 +10,13 @@ import {
   CaretDown,
 } from "@phosphor-icons/react";
 
-import TableFilters from "@/components/ui/TableFilters/TableFilters";
+import type { ActiveFilter } from "@/components/ui/ActiveFilterTags/ActiveFilterTags";
+import FilterBar from "@/components/ui/FilterDrawer/FilterBar";
+import FilterDrawer from "@/components/ui/FilterDrawer/FilterDrawer";
+import { changedFilterGroups, emptyTableDraft } from "@/components/ui/FilterDrawer/filter-draft";
+import { useFilterDraft } from "@/components/ui/FilterDrawer/useFilterDraft";
+import Input from "@/components/ui/Input/Input";
+import Select from "@/components/ui/Select/Select";
 
 import type { DataTableProps } from "./DataTable.types";
 
@@ -46,6 +51,14 @@ export default function DataTable<T>({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizeOptions[0] ?? 10);
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
+
+  // Busca e filtros do menu são editados no FilterDrawer e só valem ao aplicar.
+  const appliedFilters = {
+    search: searchValue ?? "",
+    values: Object.fromEntries((filters ?? []).map((group) => [group.id, group.value])) as Record<string, string>,
+  };
+  const filterDraft = useFilterDraft(appliedFilters);
+  const hasFilterUI = Boolean(onSearchChange || filters?.length);
 
   const totalItems = data.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -128,34 +141,49 @@ export default function DataTable<T>({
     onRowClick(item);
   }
 
+  // Tags da busca e dos filtros do menu: valor vazio ("Todos") não vira tag.
+  const activeFilters: ActiveFilter[] = [
+    ...(onSearchChange && searchValue?.trim()
+      ? [{ key: "search", label: "Busca", value: searchValue.trim(), onRemove: () => { onSearchChange(""); setCurrentPage(1); } }]
+      : []),
+    ...(filters ?? []).flatMap((group) => {
+      const option = group.options.find((item) => item.value === group.value && item.value !== "");
+      return option
+        ? [{ key: group.id, label: group.label, value: option.label, onRemove: () => { group.onChange(""); setCurrentPage(1); } }]
+        : [];
+    }),
+  ];
+
+  function clearAllFilters() {
+    onSearchChange?.("");
+    for (const group of filters ?? []) if (group.value) group.onChange("");
+    setCurrentPage(1);
+  }
+
+  function applyFilters() {
+    const { search, values } = filterDraft.draft;
+    if (onSearchChange && search.trim() !== (searchValue ?? "")) onSearchChange(search.trim());
+    for (const { group, value } of changedFilterGroups(filters ?? [], values)) group.onChange(value);
+    setCurrentPage(1);
+    filterDraft.close();
+  }
+
   const renderToolbar = () => {
-    if (!onSearchChange && !toolbar && !filters?.length) return null;
+    if (!hasFilterUI && !toolbar) return null;
 
     return (
       <div className={styles.toolbar}>
-        {onSearchChange && (
-          <div className={styles.searchWrapper}>
-            <MagnifyingGlass size={18} aria-hidden="true" />
-
-            <input
-              type="search"
-              className={styles.search}
-              aria-label={searchPlaceholder}
-              placeholder={searchPlaceholder}
-              value={searchValue ?? ""}
-              onChange={(event) => {
-                onSearchChange(event.target.value);
-                setCurrentPage(1);
-              }}
-            />
-          </div>
-        )}
-
-        {(filters?.length || toolbar) && (
-          <div className={styles.toolbarActions}>
-            {filters?.length ? <TableFilters groups={filters} /> : null}
+        {hasFilterUI ? (
+          <FilterBar
+            className={styles.filterBar}
+            activeFilters={activeFilters}
+            onClearAll={clearAllFilters}
+            onOpen={filterDraft.openDrawer}
+          >
             {toolbar}
-          </div>
+          </FilterBar>
+        ) : (
+          <div className={styles.toolbarActions}>{toolbar}</div>
         )}
       </div>
     );
@@ -164,6 +192,41 @@ export default function DataTable<T>({
   return (
     <section className={styles.container}>
       {renderToolbar()}
+
+      {hasFilterUI ? (
+        <FilterDrawer
+          open={filterDraft.open}
+          onClose={filterDraft.close}
+          onClear={() => filterDraft.setDraft(emptyTableDraft(filters ?? []))}
+          onApply={applyFilters}
+        >
+          {onSearchChange ? (
+            <Input
+              type="search"
+              label="Buscar"
+              placeholder={searchPlaceholder}
+              value={filterDraft.draft.search}
+              onChange={(event) => filterDraft.patch({ search: event.target.value })}
+            />
+          ) : null}
+          {(filters ?? []).map((group) => (
+            <Select
+              key={group.id}
+              label={group.label}
+              value={filterDraft.draft.values[group.id] ?? ""}
+              placeholder={null}
+              options={
+                group.options.some((option) => option.value === "")
+                  ? group.options
+                  : [{ value: "", label: "Todos" }, ...group.options]
+              }
+              onChange={(event) =>
+                filterDraft.patch({ values: { ...filterDraft.draft.values, [group.id]: event.target.value } })
+              }
+            />
+          ))}
+        </FilterDrawer>
+      ) : null}
 
       {isLoading ? (
         <div className={styles.state}>Carregando registros...</div>

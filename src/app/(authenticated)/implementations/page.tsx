@@ -12,11 +12,12 @@ import Tabs from "@/components/ui/Tabs/Tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import ImplementationDashboard from "@/features/implementations/components/ImplementationDashboard/ImplementationDashboard";
-import ImplementationFilters from "@/features/implementations/components/ImplementationFilters/ImplementationFilters";
+import ImplementationFilters, {
+  EMPTY_IMPLEMENTATION_FILTERS,
+  type ImplementationListFilters,
+} from "@/features/implementations/components/ImplementationFilters/ImplementationFilters";
 import ImplementationList from "@/features/implementations/components/ImplementationList/ImplementationList";
-import { ImplementationStatus } from "@/constants/enums/implementations/implementation-status.enum";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
-import type { ImplementationDeadlineFilter } from "@/services/api/implementations/implementations.types";
 
 import styles from "./page.module.css";
 
@@ -56,11 +57,8 @@ function ImplementationsView() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
   const [page, setPage] = useState(1);
-  const [companyId, setCompanyId] = useState("");
-  const [unitId, setUnitId] = useState("");
-  const [status, setStatus] = useState<"" | ImplementationStatus>("");
-  const [responsibleId, setResponsibleId] = useState("");
-  const [deadline, setDeadline] = useState<"" | ImplementationDeadlineFilter>("");
+  const [filters, setFilters] = useState<ImplementationListFilters>(EMPTY_IMPLEMENTATION_FILTERS);
+  const { companyId, unitId, status, responsibleId, deadline } = filters;
   const canAccess = hasPermission(PERMISSIONS.IMPLEMENTATIONS);
 
   const unitsQuery = useQuery({
@@ -114,12 +112,12 @@ function ImplementationsView() {
       .sort((left, right) => left.label.localeCompare(right.label, "pt-BR"));
   }, [units]);
 
-  const visibleUnits = units
-    .filter((unit) => !companyId || unit.company.id === companyId)
-    .map((unit) => ({
-      id: unit.id,
-      label: companyId ? unit.name : `${unit.company.tradeName} · ${unit.name}`,
-    }));
+  const unitOptions = units.map((unit) => ({
+    id: unit.id,
+    name: unit.name,
+    companyId: unit.company.id,
+    companyName: unit.company.tradeName,
+  }));
 
   if (!canAccess) {
     return (
@@ -131,12 +129,6 @@ function ImplementationsView() {
         />
       </PageContainer>
     );
-  }
-
-  function changeCompany(nextCompanyId: string) {
-    setCompanyId(nextCompanyId);
-    setUnitId("");
-    setPage(1);
   }
 
   const pageData = implementationsQuery.data?.data;
@@ -162,29 +154,12 @@ function ImplementationsView() {
       ) : (
         <div role="tabpanel" id="panel-lista" aria-labelledby="tab-lista" className={styles.panel}>
           <ImplementationFilters
-            companyId={companyId}
-            unitId={unitId}
-            status={status}
-            responsibleId={responsibleId}
-            deadline={deadline}
+            filters={filters}
             companies={companies}
-            units={visibleUnits}
+            units={unitOptions}
             responsibles={responsibles}
-            onCompanyChange={changeCompany}
-            onUnitChange={(value) => {
-              setUnitId(value);
-              setPage(1);
-            }}
-            onStatusChange={(value) => {
-              setStatus(value as "" | ImplementationStatus);
-              setPage(1);
-            }}
-            onResponsibleChange={(value) => {
-              setResponsibleId(value);
-              setPage(1);
-            }}
-            onDeadlineChange={(value) => {
-              setDeadline(value as "" | ImplementationDeadlineFilter);
+            onApply={(next) => {
+              setFilters(next);
               setPage(1);
             }}
           />

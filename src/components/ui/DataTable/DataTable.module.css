@@ -51,42 +51,10 @@
   padding: var(--spacing-4);
 }
 
-.searchWrapper {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  flex: 1 1 220px;
-  width: 100%;
-  min-width: 0;
-  max-width: 340px;
-  height: var(--control-height);
-  padding: 0 var(--spacing-3);
-  color: var(--color-text-secondary);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  transition: border-color 0.2s ease;
-}
-
-.searchWrapper:focus-within {
-  border-color: var(--color-primary);
-}
-
-.search {
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  color: var(--color-text);
-  font: inherit;
-  font-size: 13px;
-  background: transparent;
-  border: none;
-  outline: none;
-}
-
-.search::placeholder {
-  color: var(--color-text-secondary);
+/* Barra de filtros (tags + botão Filtros) ocupa a linha toda. */
+.toolbar .filterBar {
+  flex: 1 1 100%;
+  margin-bottom: 0;
 }
 
 .toolbarActions {
@@ -398,17 +366,12 @@
     padding: 0 !important;
   }
 
-  /* Busca diretamente na tela */
+  /* Barra de filtros diretamente na tela */
   .toolbar {
     padding: 0 0 var(--spacing-3);
     background: transparent;
   }
 
-  .searchWrapper {
-    width: 100%;
-    max-width: none;
-    box-sizing: border-box;
-  }
 
   /* Cards individuais */
   .mobileView {
@@ -538,3 +501,5 @@
   padding-top: var(--spacing-2);
   border-top: 1px solid var(--color-border);
 }
+
+/* Tags dos filtros aplicados, entre a barra de ferramentas e a tabela. */

@@ -16,7 +16,8 @@ export interface SelectProps extends Omit<
 > {
   label: string;
   options: SelectOption[];
-  placeholder?: string;
+  /** `null` omite a opção vazia (quando já existe uma opção padrão). */
+  placeholder?: string | null;
   error?: string;
   required?: boolean;
 }
@@ -52,9 +53,11 @@ export default function Select({
           aria-describedby={error ? `${selectId}-error` : undefined}
           {...props}
         >
-          <option value="" disabled>
-            {placeholder}
-          </option>
+          {placeholder === null ? null : (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
 
           {options.map((option) => (
             <option

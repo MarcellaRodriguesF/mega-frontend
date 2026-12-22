@@ -1,0 +1,29 @@
+/* Data (DatePicker) + hora lado a lado; reaproveita .field/.input do Input. */
+.row {
+  display: grid;
+  /* Hora compacta e fixa: a data fica com o resto, sem cortar em 360px. */
+  grid-template-columns: minmax(0, 1fr) 5.75rem;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.time {
+  min-width: 0;
+}
+
+/* Mais específico que .inputWrapper .input (padding de 44px do Input). */
+.time .timeInput {
+  padding-right: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock {
+  position: absolute;
+  right: 10px;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.timeInput:disabled + .clock {
+  opacity: 0.5;
+}

@@ -12,7 +12,7 @@
   display: flex;
   flex-direction: column;
   width: var(--drawer-width);
-  max-width: 100%;
+  max-width: 500px;
   height: 100%;
   background: var(--color-surface);
   box-shadow: var(--shadow-lg);
@@ -65,6 +65,8 @@
 .content {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: var(--spacing-6);
 }

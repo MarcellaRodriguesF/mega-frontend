@@ -70,6 +70,14 @@ export const ticketsApi = {
     apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/close`, input ?? {}),
   reopen: (id: string, reason?: string) =>
     apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/reopen`, { reason }),
+  /**
+   * Atualização operacional: novo status, descrição ou ambos. `requestId`
+   * torna o envio idempotente (repetição devolve o registro já gravado).
+   */
+  registerUpdate: (
+    id: string,
+    input: { status?: TicketStatus; description?: string; closedAt?: string; requestId: string },
+  ) => apiClient.post<ApiSuccess<Ticket>>(`/tickets/${id}/updates`, input),
   delete: (id: string) => apiClient.delete<ApiSuccess<null>>(`/tickets/${id}`),
   events: (id: string, page = 1, pageSize = 25) =>
     apiClient.get<ApiSuccess<TicketEventsPage>>(

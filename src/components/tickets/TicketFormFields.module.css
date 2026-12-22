@@ -12,7 +12,8 @@
 
 .dateRange {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Data + hora precisam de ~17rem: uma coluna em drawers e celulares. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: 1rem;
   min-width: 0;
   margin: 0;
@@ -84,8 +85,7 @@
 }
 
 @media (max-width: 560px) {
-  .fields,
-  .dateRange {
+  .fields {
     grid-template-columns: 1fr;
   }
 }

@@ -1,6 +1,18 @@
 import type { ReactNode } from "react";
 
-import type { TableFilterGroup } from "@/components/ui/TableFilters/TableFilters";
+/** Filtro de lista: editado no FilterDrawer do DataTable e exibido como tag quando aplicado. */
+export interface TableFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface TableFilterGroup {
+  id: string;
+  label: string;
+  value: string;
+  options: TableFilterOption[];
+  onChange: (value: string) => void;
+}
 
 export interface DataTableColumn<T> {
   key: keyof T | string;

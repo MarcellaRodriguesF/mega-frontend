@@ -1,15 +1,15 @@
 "use client";
 
-import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useInfiniteHistory } from "@/hooks/useInfiniteHistory";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
-  PlayCircle,
   ArrowsClockwise,
+  ChatText,
   CheckCircle,
+  NotePencil,
   PencilSimple,
   PlusCircle,
   Trash,
@@ -19,10 +19,11 @@ import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
 import HistoryTimeline, { type HistoryTone } from "@/components/ui/HistoryTimeline/HistoryTimeline";
 import IconButton from "@/components/ui/IconButton/IconButton";
-import Input from "@/components/ui/Input/Input";
+import DateTimePicker from "@/components/ui/DateTimePicker/DateTimePicker";
 import Modal from "@/components/ui/Modal/Modal";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
+import Select from "@/components/ui/Select/Select";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
 import Textarea from "@/components/ui/Textarea/Textarea";
 import Drawer from "@/components/layout/Drawer/Drawer";
@@ -53,25 +54,22 @@ const statusColor: Record<TicketStatus, "blue" | "yellow" | "green"> = {
   IN_PROGRESS: "yellow",
   CLOSED: "green",
 };
-const statusActionLabel: Record<"start" | "close" | "reopen", string> = {
-  start: "Iniciar atendimento",
-  close: "Concluir chamado",
-  reopen: "Reabrir chamado",
+/**
+ * Status oferecidos no "Registrar atualização" (espelha tickets.rules.ts só
+ * para montar as opções; o backend revalida transição e permissão em
+ * POST /tickets/:id/updates).
+ */
+const NEXT_STATUSES: Record<TicketStatus, TicketStatus[]> = {
+  OPEN: ["IN_PROGRESS", "CLOSED"],
+  IN_PROGRESS: ["CLOSED"],
+  CLOSED: ["OPEN"],
 };
-/** Explicação do diálogo e feedback de cada ação (o registro vem da transição de status). */
-const statusActionText: Record<"start" | "close" | "reopen", { description: string; success: string }> = {
-  start: {
-    description: "O chamado passa para Em andamento. O início do atendimento fica no histórico com seu nome, data e hora.",
-    success: "Atendimento iniciado.",
-  },
-  close: {
-    description: "O chamado passa para Concluído. A conclusão fica no histórico com seu nome, data e hora.",
-    success: "Chamado concluído.",
-  },
-  reopen: {
-    description: "O chamado volta para Aberto. A reabertura fica no histórico com seu nome, data e hora.",
-    success: "Chamado reaberto.",
-  },
+/** Valor da opção "manter status atual" no formulário (não vai para a API). */
+const KEEP_STATUS = "KEEP";
+const nextStatusOptionLabel: Record<TicketStatus, string> = {
+  OPEN: "Aberto (reabrir chamado)",
+  IN_PROGRESS: "Em andamento",
+  CLOSED: "Concluído",
 };
 const fieldLabels: Record<string, string> = {
   name: "Nome do chamado",
@@ -133,10 +131,19 @@ const TICKET_EVENT_VISUALS: Record<string, { tone: HistoryTone; icon: ReactNode 
   TICKET_STATUS_CHANGED: { tone: "info", icon: <ArrowsClockwise size={14} /> },
   TICKET_CLOSED: { tone: "primary", icon: <CheckCircle size={14} /> },
   TICKET_REOPENED: { tone: "warning", icon: <ArrowCounterClockwise size={14} /> },
+  TICKET_NOTE_ADDED: { tone: "neutral", icon: <ChatText size={14} /> },
   TICKET_DELETED: { tone: "danger", icon: <Trash size={14} /> },
   TICKET_UPDATED: { tone: "neutral", icon: <PencilSimple size={14} /> },
   default: { tone: "neutral", icon: <PencilSimple size={14} /> },
 };
+
+/** Eventos gerados pelo "Registrar atualização" (com ou sem mudança de status). */
+const UPDATE_EVENT_TYPES = new Set([
+  "TICKET_STATUS_CHANGED",
+  "TICKET_CLOSED",
+  "TICKET_REOPENED",
+  "TICKET_NOTE_ADDED",
+]);
 
 function eventPresentation(event: TicketEvent) {
   const status = event.newValues?.status;
@@ -149,24 +156,20 @@ function eventPresentation(event: TicketEvent) {
       return { title: "Chamado aberto", description: "registrou o chamado." };
     case "TICKET_IMPORTED":
       return { title: "Chamado importado", description: "importou o chamado." };
+    // Atualizações com status: o título é o status registrado; o texto
+    // informado (gravado em reason) vira o corpo do evento.
     case "TICKET_STATUS_CHANGED":
-      // Aberto -> Em andamento é o início do atendimento.
-      if (event.previousValues?.status === "OPEN" && status === "IN_PROGRESS") {
-        return { title: "Atendimento iniciado", description: "iniciou o atendimento." };
-      }
       return {
-        title:
-          statusName === "Em andamento"
-            ? "Chamado colocado em andamento"
-            : "Status do chamado alterado",
-        description: statusName
-          ? `alterou o status para ${statusName}.`
-          : "alterou o status do chamado.",
+        title: statusName ?? "Status do chamado alterado",
+        description: "alterou o status do chamado.",
       };
     case "TICKET_CLOSED":
-      return { title: "Chamado concluído", description: "concluiu o chamado." };
+      return { title: "Concluído", description: "concluiu o chamado." };
     case "TICKET_REOPENED":
-      return { title: "Chamado reaberto", description: "reabriu o chamado." };
+      return { title: "Aberto (reaberto)", description: "reabriu o chamado." };
+    // Atualização só com descrição: não houve mudança de status.
+    case "TICKET_NOTE_ADDED":
+      return { title: "Atualização operacional", description: "registrou uma atualização." };
     case "TICKET_DELETED":
       return { title: "Chamado excluído", description: "excluiu o chamado." };
     case "TICKET_UPDATED":
@@ -241,6 +244,8 @@ function eventValue(
 }
 
 function eventChanges(event: TicketEvent, ticket: Ticket) {
+  // A nota guarda o status vigente só como contexto: não é mudança.
+  if (event.eventType === "TICKET_NOTE_ADDED") return [];
   const previous = event.previousValues ?? {};
   const next = event.newValues ?? {};
   const recordedNameFields: Record<string, string> = {
@@ -258,6 +263,8 @@ function eventChanges(event: TicketEvent, ticket: Ticket) {
     "deletedByName",
     // Rótulo do status gravado junto do status: duplicado e técnico.
     "label",
+    // Chave de idempotência do registro de atualização.
+    "requestId",
   ]);
   // Criação/importação não têm "antes": mostra só os valores preenchidos.
   const isCreation = Object.keys(previous).length === 0;
@@ -306,23 +313,21 @@ export default function TicketDetailsPage({
 
   const [editing, setEditing] = useState(false);
   const [editValues, setEditValues] = useState<TicketFormValues | null>(null);
-  const [statusConfirmation, setStatusConfirmation] = useState<
-    "start" | "close" | "reopen" | null
-  >(null);
-  const [statusReason, setStatusReason] = useState("");
+  const [updateOpen, setUpdateOpen] = useState(false);
+  // "" = manter o status atual.
+  const [updateStatus, setUpdateStatus] = useState<TicketStatus | "">("");
+  const [updateDescription, setUpdateDescription] = useState("");
   const [conclusionAt, setConclusionAt] = useState("");
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const statusDialogRef = useDialogFocus<HTMLElement>(
-    statusConfirmation !== null,
-    () => {
-      if (!statusBusy) setStatusConfirmation(null);
-    },
-  );
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const statusWriteLock = useRef(false);
+  // Uma chave por abertura do formulário: reenvios (duplo clique, retry de
+  // rede) não duplicam o registro no backend.
+  const updateRequestId = useRef<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const ticketQuery = useQuery({
@@ -439,47 +444,66 @@ export default function TicketDetailsPage({
     }
   }
 
-  function openStatusConfirmation(action: "start" | "close" | "reopen") {
-    setStatusReason("");
-    setConclusionAt(action === "close" ? nowLocalDateTime() : "");
-    setStatusConfirmation(action);
+  // Permissão por status de destino (a mesma que o backend exige).
+  function canMoveTo(target: TicketStatus) {
+    return target === "IN_PROGRESS" ? canStart : target === "CLOSED" ? canClose : canReopen;
+  }
+
+  function openUpdate() {
+    // Sem permissão para notas, a atualização precisa trazer o novo status.
+    if (ticket) {
+      const firstAllowed = NEXT_STATUSES[ticket.status].find(canMoveTo);
+      setUpdateStatus(!(canEdit || canStart) && firstAllowed ? firstAllowed : "");
+    }
+    setUpdateDescription("");
+    setConclusionAt(nowLocalDateTime());
+    setUpdateError(null);
+    updateRequestId.current = crypto.randomUUID();
+    setUpdateOpen(true);
     setMenuOpen(false);
   }
 
-  async function confirmStatusChange() {
-    if (!statusConfirmation || !ticket || statusWriteLock.current) return;
-    const closeIso = localDateTimeToIso(conclusionAt);
-    if (statusConfirmation === "close") {
+  async function submitUpdate() {
+    if (!ticket || statusWriteLock.current) return;
+    const description = updateDescription.trim();
+    if (!updateStatus && !description) {
+      setUpdateError("Informe um novo status ou descreva a atualização.");
+      return;
+    }
+    const closeIso = updateStatus === "CLOSED" ? localDateTimeToIso(conclusionAt) : undefined;
+    if (updateStatus === "CLOSED") {
       if (!closeIso) {
-        toast.error("Informe a data e hora da conclusão.");
+        setUpdateError("Informe a data e hora da conclusão.");
         return;
       }
       if (new Date(closeIso).getTime() < new Date(ticket.openedAt).getTime()) {
-        toast.error("A conclusão não pode ser anterior à abertura.");
+        setUpdateError("A conclusão não pode ser anterior à abertura.");
         return;
       }
     }
+    setUpdateError(null);
     statusWriteLock.current = true;
     setStatusBusy(true);
     try {
-      if (statusConfirmation === "start") {
-        await ticketsApi.start(id, statusReason.trim() || undefined);
-      } else if (statusConfirmation === "close") {
-        await ticketsApi.close(id, {
-          ...(statusReason.trim() ? { reason: statusReason.trim() } : {}),
-          closedAt: closeIso,
-        });
-      } else {
-        await ticketsApi.reopen(id, statusReason.trim() || undefined);
-      }
-      setStatusConfirmation(null);
-      toast.success(statusActionText[statusConfirmation].success);
+      await ticketsApi.registerUpdate(id, {
+        ...(updateStatus ? { status: updateStatus } : {}),
+        ...(description ? { description } : {}),
+        ...(closeIso ? { closedAt: closeIso } : {}),
+        requestId: updateRequestId.current ?? crypto.randomUUID(),
+      });
+      setUpdateOpen(false);
+      updateRequestId.current = null;
+      toast.success(
+        updateStatus
+          ? `Atualização registrada. Status: ${statusLabel[updateStatus]}.`
+          : "Atualização registrada.",
+      );
       await refresh();
     } catch (error) {
-      toast.error(
+      setUpdateError(
         error instanceof Error
           ? error.message
-          : "Não foi possível alterar o status.",
+          : "Não foi possível registrar a atualização.",
       );
     } finally {
       statusWriteLock.current = false;
@@ -530,15 +554,16 @@ export default function TicketDetailsPage({
       </PageContainer>
     );
 
-  // Ações conforme status + permissão (a transição é validada de novo no backend).
-  const primaryStatusAction =
-    ticket.status === "OPEN" && canStart
-      ? "start"
-      : ticket.status === "IN_PROGRESS" && canClose
-        ? "close"
-        : null;
-  const canReopenNow = ticket.status === "CLOSED" && canReopen;
-  const hasSecondaryActions = canReopenNow || canDelete;
+  // Status oferecido conforme permissão (transição e permissão são validadas
+  // de novo no backend). Notas exigem editar ou alterar status.
+  const allowedNext = NEXT_STATUSES[ticket.status].filter(canMoveTo);
+  const canAddNote = canEdit || canStart;
+  const canRegisterUpdate = canAddNote || allowedNext.length > 0;
+  const statusOptions = [
+    { value: KEEP_STATUS, label: `Manter status atual (${statusLabel[ticket.status]})` },
+    ...allowedNext.map((status) => ({ value: status, label: nextStatusOptionLabel[status] })),
+  ];
+  const hasSecondaryActions = canDelete;
   const editDateError =
     editValues?.closedAt &&
     editValues.openedAt &&
@@ -561,6 +586,7 @@ export default function TicketDetailsPage({
     !unitsQuery.isError,
   );
   const statusDateError = (() => {
+    if (updateStatus !== "CLOSED") return undefined;
     const iso = localDateTimeToIso(conclusionAt);
     return iso && new Date(iso).getTime() < new Date(ticket.openedAt).getTime()
       ? "A conclusão não pode ser anterior à abertura."
@@ -587,25 +613,21 @@ export default function TicketDetailsPage({
                 disabled={statusBusy || deleteBusy}
               />
             ) : null}
-            {/* Ação operacional do status atual, visível no cabeçalho. */}
-            {primaryStatusAction ? (
+            {/* Ação operacional única: nota, mudança de status ou ambos. */}
+            {canRegisterUpdate ? (
               <Button
                 className={styles.primaryAction}
                 text={
                   <>
-                    {primaryStatusAction === "start" ? (
-                      <PlayCircle size={18} aria-hidden="true" />
-                    ) : (
-                      <CheckCircle size={18} aria-hidden="true" />
-                    )}
-                    {statusActionLabel[primaryStatusAction]}
+                    <NotePencil size={18} aria-hidden="true" />
+                    Registrar atualização
                   </>
                 }
                 disabled={statusBusy || deleteBusy}
-                onClick={() => openStatusConfirmation(primaryStatusAction)}
+                onClick={openUpdate}
               />
             ) : null}
-            {/* Menu só para ações secundárias (reabrir, excluir). */}
+            {/* Menu só para ações secundárias. */}
             {hasSecondaryActions ? (
             <div className={styles.menu} ref={menuRef}>
               <IconButton
@@ -624,16 +646,6 @@ export default function TicketDetailsPage({
                   role="menu"
                   aria-label="Mais ações do chamado"
                 >
-                  {canReopenNow ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={statusBusy || deleteBusy}
-                      onClick={() => openStatusConfirmation("reopen")}
-                    >
-                      {statusActionLabel.reopen}
-                    </button>
-                  ) : null}
                   {canDelete ? (
                     <button
                       type="button"
@@ -720,13 +732,19 @@ export default function TicketDetailsPage({
             items={events.items.map((event) => {
               const presentation = eventPresentation(event);
               const visual = TICKET_EVENT_VISUALS[event.eventType] ?? TICKET_EVENT_VISUALS.default;
+              const fallback =
+                presentation.description.charAt(0).toUpperCase() + presentation.description.slice(1);
+              // Em atualizações operacionais o texto informado é o conteúdo
+              // principal do evento, não uma "justificativa".
+              const isUpdate = UPDATE_EVENT_TYPES.has(event.eventType);
+              const note = event.reason?.trim() || null;
               return {
                 id: event.id,
                 title: presentation.title,
                 date: event.createdAt,
                 actor: event.actorName,
-                description: presentation.description.charAt(0).toUpperCase() + presentation.description.slice(1),
-                reason: event.reason,
+                description: isUpdate && note ? <p className={styles.updateNote}>{note}</p> : fallback,
+                reason: isUpdate ? null : event.reason,
                 changes: eventChanges(event, ticket),
                 tone: visual.tone,
                 icon: visual.icon,
@@ -746,7 +764,7 @@ export default function TicketDetailsPage({
       <Drawer
         open={editing}
         title="Editar chamado"
-        description="Atualize os dados permitidos. O status é alterado pelas ações do chamado."
+        description="Atualize os dados permitidos. O status é alterado em Registrar atualização."
         onClose={() => {
           if (!savingEdit) setEditing(false);
         }}
@@ -811,61 +829,95 @@ export default function TicketDetailsPage({
         ) : null}
       </Drawer>
 
-      {statusConfirmation ? (
-        <div className={styles.confirmOverlay}>
-          <section
-            ref={statusDialogRef}
-            tabIndex={-1}
-            className={styles.confirmDialog}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="status-confirm-title"
-            aria-describedby="status-confirm-description"
-          >
-            <h2 id="status-confirm-title">
-              {statusActionLabel[statusConfirmation]}
-            </h2>
-            <p id="status-confirm-description">
-              {statusActionText[statusConfirmation].description}
-            </p>
-            {statusConfirmation === "close" ? (
-              <Input
-                label="Data e hora da conclusão"
-                type="datetime-local"
-                required
-                value={conclusionAt}
-                error={statusDateError}
-                onChange={(event) => setConclusionAt(event.target.value)}
-              />
-            ) : null}
-            <Textarea
-              label="Justificativa (opcional)"
-              value={statusReason}
-              maxLength={2000}
-              rows={3}
-              onChange={(event) => setStatusReason(event.target.value)}
+      <Drawer
+        open={updateOpen}
+        title="Registrar atualização"
+        description="Registre o andamento do atendimento, uma mudança de status ou os dois. Fica no histórico com seu nome, data e hora."
+        onClose={() => {
+          if (!statusBusy) setUpdateOpen(false);
+        }}
+        footer={
+          <div className={styles.drawerActions}>
+            <Button
+              variant="outline"
+              text="Cancelar"
+              disabled={statusBusy}
+              onClick={() => setUpdateOpen(false)}
             />
-            <div className={styles.dialogActions}>
-              <Button
-                variant="outline"
-                text="Cancelar"
-                disabled={statusBusy}
-                onClick={() => setStatusConfirmation(null)}
-              />
-              <Button
-                text={statusBusy ? "Atualizando..." : statusActionLabel[statusConfirmation]}
-                loading={statusBusy}
-                disabled={
-                  statusBusy ||
-                  (statusConfirmation === "close" &&
-                    (!conclusionAt || Boolean(statusDateError)))
-                }
-                onClick={() => void confirmStatusChange()}
-              />
-            </div>
-          </section>
-        </div>
-      ) : null}
+            <Button
+              text={statusBusy ? "Registrando..." : "Registrar atualização"}
+              loading={statusBusy}
+              disabled={statusBusy || Boolean(statusDateError)}
+              onClick={() => void submitUpdate()}
+            />
+          </div>
+        }
+      >
+        <form
+          className={styles.updateForm}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitUpdate();
+          }}
+        >
+          <div className={styles.currentStatus}>
+            <span>Status atual</span>
+            <StatusBadge
+              label={statusLabel[ticket.status]}
+              color={statusColor[ticket.status]}
+            />
+          </div>
+          <Select
+            label="Status"
+            options={canAddNote ? statusOptions : statusOptions.slice(1)}
+            placeholder={null}
+            value={updateStatus || KEEP_STATUS}
+            disabled={statusBusy || statusOptions.length === 1}
+            onChange={(event) => {
+              const value = event.target.value;
+              setUpdateStatus(value === KEEP_STATUS ? "" : (value as TicketStatus));
+              setUpdateError(null);
+            }}
+          />
+          {statusOptions.length === 1 ? (
+            <p className={styles.fieldHint}>
+              Você não tem permissão para alterar o status deste chamado. Registre apenas a descrição.
+            </p>
+          ) : null}
+          {updateStatus === "CLOSED" ? (
+            <DateTimePicker
+              label="Data e hora da conclusão"
+              required
+              value={conclusionAt}
+              error={statusDateError}
+              disabled={statusBusy}
+              onChange={setConclusionAt}
+            />
+          ) : null}
+          <Textarea
+            label="Descrição"
+            placeholder="Ex.: Equipe está se deslocando para verificação da rota."
+            value={updateDescription}
+            maxLength={5000}
+            rows={5}
+            disabled={statusBusy || (!canAddNote && !updateStatus)}
+            onChange={(event) => {
+              setUpdateDescription(event.target.value);
+              setUpdateError(null);
+            }}
+          />
+          <p className={styles.fieldHint}>
+            Informe um novo status, uma descrição ou os dois. Sem status novo, o chamado continua{" "}
+            {statusLabel[ticket.status]}.
+          </p>
+          {updateError ? (
+            <p className={styles.formError} role="alert">
+              {updateError}
+            </p>
+          ) : null}
+        </form>
+      </Drawer>
 
       <Modal
         open={deleteOpen}

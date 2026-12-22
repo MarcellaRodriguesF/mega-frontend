@@ -4,12 +4,21 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FunnelSimple, UploadSimple, X } from "@phosphor-icons/react";
+import { UploadSimple, X } from "@phosphor-icons/react";
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
 import DataTable from "@/components/ui/DataTable/DataTable";
-import Drawer from "@/components/layout/Drawer/Drawer";
 import DatePicker from "@/components/ui/DatePicker/DatePicker";
+import FilterDrawer, {
+  FilterDrawerGroup,
+} from "@/components/ui/FilterDrawer/FilterDrawer";
+import FilterBar from "@/components/ui/FilterDrawer/FilterBar";
+import { useFilterDraft } from "@/components/ui/FilterDrawer/useFilterDraft";
+import {
+  formatPeriod,
+  type ActiveFilter,
+} from "@/components/ui/ActiveFilterTags/ActiveFilterTags";
+import { monthRange } from "@/components/ui/DatePicker/date-utils";
 import Input from "@/components/ui/Input/Input";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
@@ -56,6 +65,12 @@ const importMapFields = [
   ["closedAt", "Data de conclusão"],
 ] as const;
 
+/** Período padrão do painel: o mês atual (1º ao último dia, horário local). */
+function currentMonthRange() {
+  const month = monthRange();
+  return { openedFrom: month.from, openedTo: month.to };
+}
+
 function formatDate(value: string | null) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("pt-BR", {
@@ -85,21 +100,6 @@ function downloadIssues(
   anchor.download = "erros-importacao-chamados.csv";
   anchor.click();
   URL.revokeObjectURL(url);
-}
-
-function filterCount(filters: TicketQuery, search: string) {
-  return [
-    search.trim(),
-    filters.companyId,
-    filters.unitId,
-    filters.providerId,
-    filters.reasonId,
-    filters.status,
-    filters.openedFrom,
-    filters.openedTo,
-    filters.closedFrom,
-    filters.closedTo,
-  ].filter(Boolean).length;
 }
 
 function DistributionList({ items }: { items: TicketStats["byProvider"] }) {
@@ -153,10 +153,9 @@ export default function TicketsPage() {
   }));
   const [draftFilters, setDraftFilters] = useState<TicketQuery>(filters);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [dashboardRange, setDashboardRange] = useState({
-    openedFrom: "",
-    openedTo: "",
-  });
+  // O painel sempre abre no mês atual (1º ao último dia, horário local).
+  const [dashboardRange, setDashboardRange] = useState(currentMonthRange);
+  const dashboardDraft = useFilterDraft(dashboardRange);
   const [importOpen, setImportOpen] = useState(false);
   const importDialogRef = useDialogFocus<HTMLElement>(importOpen, () =>
     setImportOpen(false),
@@ -227,6 +226,95 @@ export default function TicketsPage() {
     enabled: canAccess && Boolean(draftFilters.companyId),
   });
   const units = unitsQuery.data?.data ?? [];
+  // Nomes das unidades do cliente já aplicado (para as tags), não do rascunho.
+  const appliedUnitsQuery = useQuery({
+    queryKey: ["ticket-units", filters.companyId],
+    queryFn: () => ticketsApi.units(filters.companyId!),
+    enabled: canAccess && Boolean(filters.companyId && filters.unitId),
+  });
+
+  // Tags dos filtros aplicados (o rascunho do drawer não aparece aqui).
+  function removeFilter(changes: Partial<TicketQuery>) {
+    setFilters((current) => ({ ...current, ...changes }));
+    setPage(1);
+  }
+  const activeFilters: ActiveFilter[] = [
+    search && {
+      key: "search",
+      label: "Busca",
+      value: search,
+      onRemove: () => {
+        setSearch("");
+        setSearchDraft("");
+        setPage(1);
+      },
+    },
+    // Unidade depende do cliente: remover o cliente remove a unidade (como no drawer).
+    filters.companyId && {
+      key: "companyId",
+      label: "Cliente",
+      value:
+        companies.find((item) => item.id === filters.companyId)?.tradeName ??
+        "Cliente selecionado",
+      onRemove: () => removeFilter({ companyId: undefined, unitId: undefined }),
+    },
+    filters.unitId && {
+      key: "unitId",
+      label: "Unidade",
+      value:
+        appliedUnitsQuery.data?.data.find((item) => item.id === filters.unitId)
+          ?.name ?? "Unidade selecionada",
+      onRemove: () => removeFilter({ unitId: undefined }),
+    },
+    filters.providerId && {
+      key: "providerId",
+      label: "Provedor",
+      value:
+        providers.find((item) => item.id === filters.providerId)?.name ??
+        "Provedor selecionado",
+      onRemove: () => removeFilter({ providerId: undefined }),
+    },
+    filters.reasonId && {
+      key: "reasonId",
+      label: "Motivo",
+      value:
+        reasons.find((item) => item.id === filters.reasonId)?.name ??
+        "Motivo selecionado",
+      onRemove: () => removeFilter({ reasonId: undefined }),
+    },
+    filters.status && {
+      key: "status",
+      label: "Status",
+      value:
+        statusOptions.find((item) => item.value === filters.status)?.label ??
+        filters.status,
+      onRemove: () => removeFilter({ status: undefined }),
+    },
+    (filters.openedFrom || filters.openedTo) && {
+      key: "opened",
+      label: "Abertura",
+      value: formatPeriod(filters.openedFrom, filters.openedTo),
+      onRemove: () =>
+        removeFilter({ openedFrom: undefined, openedTo: undefined }),
+    },
+    (filters.closedFrom || filters.closedTo) && {
+      key: "closed",
+      label: "Conclusão",
+      value: formatPeriod(filters.closedFrom, filters.closedTo),
+      onRemove: () =>
+        removeFilter({ closedFrom: undefined, closedTo: undefined }),
+    },
+  ].filter((item): item is ActiveFilter => Boolean(item));
+
+  function clearAppliedFilters() {
+    setFilters((current) => ({
+      sortBy: current.sortBy ?? "openedAt",
+      sortDirection: current.sortDirection ?? "asc",
+    }));
+    setSearch("");
+    setSearchDraft("");
+    setPage(1);
+  }
 
   const refresh = async () => {
     await Promise.all([
@@ -289,6 +377,27 @@ export default function TicketsPage() {
   const items = ticketsQuery.data?.data.items ?? [];
   const totals = statsQuery.data?.data.byStatus;
   const dashboardTotals = dashboardStatsQuery.data?.data.byStatus;
+  // Tag só quando o período difere do padrão (mês atual).
+  const defaultMonth = currentMonthRange();
+  const dashboardFilters: ActiveFilter[] =
+    dashboardRange.openedFrom === defaultMonth.openedFrom && dashboardRange.openedTo === defaultMonth.openedTo
+      ? []
+      : [
+          {
+            key: "opened",
+            label: "Abertura",
+            value:
+              dashboardRange.openedFrom || dashboardRange.openedTo
+                ? formatPeriod(dashboardRange.openedFrom, dashboardRange.openedTo)
+                : "Todo o período",
+            onRemove: () => setDashboardRange(defaultMonth),
+          },
+        ];
+  const invalidDraftDashboardRange = Boolean(
+    dashboardDraft.draft.openedFrom &&
+      dashboardDraft.draft.openedTo &&
+      dashboardDraft.draft.openedFrom > dashboardDraft.draft.openedTo,
+  );
   const invalidDashboardRange = Boolean(
     dashboardRange.openedFrom &&
     dashboardRange.openedTo &&
@@ -454,42 +563,17 @@ export default function TicketsPage() {
           id="panel-dashboard"
           className={styles.tabPanel}
         >
-          <div className={styles.dashboardToolbar}>
-            <p>Indicadores do período</p>
-            <fieldset className={styles.dateGroup}>
-              <legend>Data de abertura</legend>
-              <DatePicker
-                label="De"
-                value={dashboardRange.openedFrom}
-                error={
-                  invalidDashboardRange
-                    ? "A data inicial deve anteceder a data final."
-                    : undefined
-                }
-                onChange={(value) =>
-                  setDashboardRange((range) => ({
-                    ...range,
-                    openedFrom: value,
-                  }))
-                }
-              />
-              <DatePicker
-                label="Até"
-                value={dashboardRange.openedTo}
-                error={
-                  invalidDashboardRange
-                    ? "A data final deve suceder a data inicial."
-                    : undefined
-                }
-                onChange={(value) =>
-                  setDashboardRange((range) => ({
-                    ...range,
-                    openedTo: value,
-                  }))
-                }
-              />
-            </fieldset>
-          </div>
+          <FilterBar
+            activeFilters={dashboardFilters}
+            onClearAll={() => setDashboardRange(currentMonthRange())}
+            onOpen={dashboardDraft.openDrawer}
+          >
+            <p className={styles.periodCaption}>
+              Abertos {dashboardRange.openedFrom || dashboardRange.openedTo
+                ? formatPeriod(dashboardRange.openedFrom, dashboardRange.openedTo)
+                : "em todo o período"}
+            </p>
+          </FilterBar>
           {invalidDashboardRange ? (
             <PageState
               type="error"
@@ -569,29 +653,15 @@ export default function TicketsPage() {
         </section>
       ) : (
         <section role="tabpanel" id="panel-list" className={styles.tabPanel}>
-          <div className={styles.searchBar}>
-            <p className={styles.muted}>
-              {search
-                ? `Busca aplicada: “${search}”`
-                : "Consulte e filtre os chamados registrados."}
-            </p>
-            <Button
-              variant="outline"
-              text={
-                <>
-                  <FunnelSimple size={18} /> Filtros
-                  {filterCount(filters, search)
-                    ? ` (${filterCount(filters, search)})`
-                    : ""}
-                </>
-              }
-              onClick={() => {
-                setDraftFilters(filters);
-                setSearchDraft(search);
-                setFiltersOpen(true);
-              }}
-            />
-          </div>
+          <FilterBar
+            activeFilters={activeFilters}
+            onClearAll={clearAppliedFilters}
+            onOpen={() => {
+              setDraftFilters(filters);
+              setSearchDraft(search);
+              setFiltersOpen(true);
+            }}
+          />
 
           <section
             className={styles.metrics}
@@ -694,204 +764,230 @@ export default function TicketsPage() {
         </section>
       )}
 
-      <Drawer
+      <FilterDrawer
+        open={dashboardDraft.open}
+        onClose={dashboardDraft.close}
+        title="Filtrar painel"
+        applyDisabled={invalidDraftDashboardRange}
+        applyDisabledReason="Corrija o período: a data inicial deve ser anterior à final."
+        // Limpar volta ao padrão do painel: o mês atual.
+        onClear={() => dashboardDraft.setDraft(currentMonthRange())}
+        onApply={() => {
+          setDashboardRange(dashboardDraft.draft);
+          dashboardDraft.close();
+        }}
+      >
+        <FilterDrawerGroup legend="Data de abertura">
+          <DatePicker
+            label="De"
+            value={dashboardDraft.draft.openedFrom}
+            invalid={invalidDraftDashboardRange}
+            onChange={(value) => dashboardDraft.patch({ openedFrom: value })}
+          />
+          <DatePicker
+            label="Até"
+            value={dashboardDraft.draft.openedTo}
+            invalid={invalidDraftDashboardRange}
+            onChange={(value) => dashboardDraft.patch({ openedTo: value })}
+          />
+        </FilterDrawerGroup>
+      </FilterDrawer>
+
+      <FilterDrawer
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         title="Filtrar chamados"
-        description="Os filtros só serão aplicados após confirmar."
-        footer={
-          <div className={styles.dialogActions}>
-            <Button
-              variant="outline"
-              text="Limpar filtros"
-              onClick={() => {
-                const clean: TicketQuery = {
-                  sortBy: filters.sortBy ?? "openedAt",
-                  sortDirection: filters.sortDirection ?? "asc",
-                };
-                setDraftFilters(clean);
-                setFilters(clean);
-                setSearch("");
-                setSearchDraft("");
-                setPage(1);
-              }}
-            />
-            <Button
-              variant="outline"
-              text="Cancelar"
-              onClick={() => setFiltersOpen(false)}
-            />
-            <Button
-              text="Aplicar filtros"
-              disabled={invalidFilterRanges}
-              onClick={() => {
-                setFilters(draftFilters);
-                setSearch(searchDraft.trim());
-                setPage(1);
-                setFiltersOpen(false);
-              }}
-            />
-          </div>
-        }
+        applyDisabled={invalidFilterRanges}
+        applyDisabledReason="Corrija os períodos: a data inicial deve ser anterior à final."
+        onClear={() => {
+          // Limpa só o rascunho; a ordenação atual é mantida.
+          setDraftFilters({
+            sortBy: filters.sortBy ?? "openedAt",
+            sortDirection: filters.sortDirection ?? "asc",
+          });
+          setSearchDraft("");
+        }}
+        onApply={() => {
+          setFilters(draftFilters);
+          setSearch(searchDraft.trim());
+          setPage(1);
+          setFiltersOpen(false);
+        }}
       >
-        <div className={styles.filters}>
-          <Input
-            label="Buscar por nome ou descrição"
-            value={searchDraft}
-            placeholder="Digite um termo de busca"
-            onChange={(event) => setSearchDraft(event.target.value)}
-          />
-          <Select
-            label="Cliente"
-            value={draftFilters.companyId ?? ""}
-            options={companies.map((item) => ({
-              value: item.id,
-              label: item.tradeName,
-            }))}
-            placeholder="Todos"
-            onChange={(event) =>
+        <Input
+          label="Buscar por nome ou descrição"
+          value={searchDraft}
+          placeholder="Digite um termo de busca"
+          onChange={(event) => setSearchDraft(event.target.value)}
+        />
+        <Select
+          label="Cliente"
+          value={draftFilters.companyId ?? ""}
+          options={[
+            // "Todos" é uma opção selecionável (o placeholder do Select é desabilitado).
+            { value: "", label: "Todos" },
+            ...companies.map((item) => ({
+            value: item.id,
+            label: item.tradeName,
+          })),
+          ]}
+          placeholder={null}
+          onChange={(event) =>
+            setDraftFilters((current) => ({
+              ...current,
+              companyId: event.target.value || undefined,
+              unitId: undefined,
+            }))
+          }
+        />
+        <Select
+          label="Unidade"
+          value={draftFilters.unitId ?? ""}
+          options={[
+            // "Todos" é uma opção selecionável (o placeholder do Select é desabilitado).
+            { value: "", label: draftFilters.companyId ? "Todas" : "Selecione o cliente" },
+            ...units.map((item) => ({
+            value: item.id,
+            label: item.name,
+          })),
+          ]}
+          placeholder={null}
+          disabled={!draftFilters.companyId}
+          onChange={(event) =>
+            setDraftFilters((current) => ({
+              ...current,
+              unitId: event.target.value || undefined,
+            }))
+          }
+        />
+        <Select
+          label="Provedor"
+          value={draftFilters.providerId ?? ""}
+          options={[
+            // "Todos" é uma opção selecionável (o placeholder do Select é desabilitado).
+            { value: "", label: "Todos" },
+            ...providers.map((item) => ({
+            value: item.id,
+            label: item.name,
+          })),
+          ]}
+          placeholder={null}
+          onChange={(event) =>
+            setDraftFilters((current) => ({
+              ...current,
+              providerId: event.target.value || undefined,
+            }))
+          }
+        />
+        <Select
+          label="Motivo"
+          value={draftFilters.reasonId ?? ""}
+          options={[
+            // "Todos" é uma opção selecionável (o placeholder do Select é desabilitado).
+            { value: "", label: "Todos" },
+            ...reasons
+            .filter((item) => item.isActive)
+            .map((item) => ({ value: item.id, label: item.name })),
+          ]}
+          placeholder={null}
+          onChange={(event) =>
+            setDraftFilters((current) => ({
+              ...current,
+              reasonId: event.target.value || undefined,
+            }))
+          }
+        />
+        <Select
+          label="Status"
+          value={draftFilters.status ?? ""}
+          options={[
+            // "Todos" é uma opção selecionável (o placeholder do Select é desabilitado).
+            { value: "", label: "Todos" },
+            ...statusOptions,
+          ]}
+          placeholder={null}
+          onChange={(event) =>
+            setDraftFilters((current) => ({
+              ...current,
+              status: (event.target.value || undefined) as
+                | TicketStatus
+                | undefined,
+            }))
+          }
+        />
+        <FilterDrawerGroup legend="Período de abertura">
+          <DatePicker
+            label="De"
+            value={draftFilters.openedFrom ?? ""}
+            error={
+              draftFilters.openedFrom &&
+              draftFilters.openedTo &&
+              draftFilters.openedFrom > draftFilters.openedTo
+                ? "Data inicial posterior à final."
+                : undefined
+            }
+            onChange={(value) =>
               setDraftFilters((current) => ({
                 ...current,
-                companyId: event.target.value || undefined,
-                unitId: undefined,
+                openedFrom: value || undefined,
               }))
             }
           />
-          <Select
-            label="Unidade"
-            value={draftFilters.unitId ?? ""}
-            options={units.map((item) => ({
-              value: item.id,
-              label: item.name,
-            }))}
-            placeholder={draftFilters.companyId ? "Todas" : "Selecione cliente"}
-            disabled={!draftFilters.companyId}
-            onChange={(event) =>
+          <DatePicker
+            label="Até"
+            value={draftFilters.openedTo ?? ""}
+            error={
+              draftFilters.openedFrom &&
+              draftFilters.openedTo &&
+              draftFilters.openedFrom > draftFilters.openedTo
+                ? "Data final anterior à inicial."
+                : undefined
+            }
+            onChange={(value) =>
               setDraftFilters((current) => ({
                 ...current,
-                unitId: event.target.value || undefined,
+                openedTo: value || undefined,
               }))
             }
           />
-          <Select
-            label="Provedor"
-            value={draftFilters.providerId ?? ""}
-            options={providers.map((item) => ({
-              value: item.id,
-              label: item.name,
-            }))}
-            placeholder="Todos"
-            onChange={(event) =>
+        </FilterDrawerGroup>
+        <FilterDrawerGroup legend="Período de conclusão">
+          <DatePicker
+            label="De"
+            value={draftFilters.closedFrom ?? ""}
+            error={
+              draftFilters.closedFrom &&
+              draftFilters.closedTo &&
+              draftFilters.closedFrom > draftFilters.closedTo
+                ? "Data inicial posterior à final."
+                : undefined
+            }
+            onChange={(value) =>
               setDraftFilters((current) => ({
                 ...current,
-                providerId: event.target.value || undefined,
+                closedFrom: value || undefined,
               }))
             }
           />
-          <Select
-            label="Motivo"
-            value={draftFilters.reasonId ?? ""}
-            options={reasons
-              .filter((item) => item.isActive)
-              .map((item) => ({ value: item.id, label: item.name }))}
-            placeholder="Todos"
-            onChange={(event) =>
+          <DatePicker
+            label="Até"
+            value={draftFilters.closedTo ?? ""}
+            error={
+              draftFilters.closedFrom &&
+              draftFilters.closedTo &&
+              draftFilters.closedFrom > draftFilters.closedTo
+                ? "Data final anterior à inicial."
+                : undefined
+            }
+            onChange={(value) =>
               setDraftFilters((current) => ({
                 ...current,
-                reasonId: event.target.value || undefined,
+                closedTo: value || undefined,
               }))
             }
           />
-          <Select
-            label="Status"
-            value={draftFilters.status ?? ""}
-            options={statusOptions}
-            placeholder="Todos"
-            onChange={(event) =>
-              setDraftFilters((current) => ({
-                ...current,
-                status: (event.target.value || undefined) as
-                  | TicketStatus
-                  | undefined,
-              }))
-            }
-          />
-          <fieldset className={styles.dateGroup}>
-            <legend>Período de abertura</legend>
-            <DatePicker
-              label="De"
-              value={draftFilters.openedFrom ?? ""}
-              error={
-                draftFilters.openedFrom &&
-                draftFilters.openedTo &&
-                draftFilters.openedFrom > draftFilters.openedTo
-                  ? "Data inicial posterior à final."
-                  : undefined
-              }
-              onChange={(value) =>
-                setDraftFilters((current) => ({
-                  ...current,
-                  openedFrom: value || undefined,
-                }))
-              }
-            />
-            <DatePicker
-              label="Até"
-              value={draftFilters.openedTo ?? ""}
-              error={
-                draftFilters.openedFrom &&
-                draftFilters.openedTo &&
-                draftFilters.openedFrom > draftFilters.openedTo
-                  ? "Data final anterior à inicial."
-                  : undefined
-              }
-              onChange={(value) =>
-                setDraftFilters((current) => ({
-                  ...current,
-                  openedTo: value || undefined,
-                }))
-              }
-            />
-          </fieldset>
-          <fieldset className={styles.dateGroup}>
-            <legend>Período de conclusão</legend>
-            <DatePicker
-              label="De"
-              value={draftFilters.closedFrom ?? ""}
-              error={
-                draftFilters.closedFrom &&
-                draftFilters.closedTo &&
-                draftFilters.closedFrom > draftFilters.closedTo
-                  ? "Data inicial posterior à final."
-                  : undefined
-              }
-              onChange={(value) =>
-                setDraftFilters((current) => ({
-                  ...current,
-                  closedFrom: value || undefined,
-                }))
-              }
-            />
-            <DatePicker
-              label="Até"
-              value={draftFilters.closedTo ?? ""}
-              error={
-                draftFilters.closedFrom &&
-                draftFilters.closedTo &&
-                draftFilters.closedFrom > draftFilters.closedTo
-                  ? "Data final anterior à inicial."
-                  : undefined
-              }
-              onChange={(value) =>
-                setDraftFilters((current) => ({
-                  ...current,
-                  closedTo: value || undefined,
-                }))
-              }
-            />
-          </fieldset>
-        </div>
-      </Drawer>
+        </FilterDrawerGroup>
+      </FilterDrawer>
 
       {importOpen ? (
         <div className={styles.overlay} role="presentation">

@@ -11,7 +11,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import classNames from "classnames";
-import { CalendarBlank, CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { CalendarBlank, CaretDown, CaretLeft, CaretRight } from "@phosphor-icons/react";
 
 import FormMessage from "../FormMessage/FormMessage";
 import inputStyles from "../Input/Input.module.css";
@@ -25,6 +25,7 @@ import {
   longDateLabel,
   maskDisplay,
   MONTH_NAMES,
+  MONTH_SHORT,
   monthGrid,
   parseIso,
   todayIso,
@@ -54,6 +55,10 @@ export interface DatePickerProps {
   showToday?: boolean;
   placeholder?: string;
   className?: string;
+  /** Rótulo só para leitores de tela (quando outro componente mostra o rótulo). */
+  labelHidden?: boolean;
+  /** Borda de erro sem mensagem própria (a mensagem fica com o componente pai). */
+  invalid?: boolean;
 }
 
 const POPOVER_WIDTH = 304;
@@ -83,6 +88,8 @@ export default function DatePicker({
   showToday = true,
   placeholder = "DD/MM/AAAA",
   className,
+  labelHidden = false,
+  invalid = false,
 }: DatePickerProps) {
   const generatedId = useId();
   const inputId = id ?? name ?? `date-${generatedId}`;
@@ -99,6 +106,9 @@ export default function DatePicker({
   const [focusedIso, setFocusedIso] = useState(() => committed || todayIso());
   const [position, setPosition] = useState<CSSProperties>({});
   const [sheet, setSheet] = useState(false);
+  // Grade exibida no calendário: dias, meses (Jan–Dez) ou anos (blocos de 12).
+  const [mode, setMode] = useState<"days" | "months" | "years">("days");
+  const pickerRef = useRef<HTMLDivElement>(null);
 
   const today = todayIso();
   const view = parseIso(focusedIso) ?? parseIso(today)!;
@@ -137,6 +147,7 @@ export default function DatePicker({
   function openCalendar() {
     if (disabled) return;
     setFocusedIso(committed || (todayAllowed ? today : min?.slice(0, 10) || today));
+    setMode("days");
     updatePosition();
     setOpen(true);
   }
@@ -179,13 +190,19 @@ export default function DatePicker({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [open]);
 
-  // Foco itinerante: o dia em foco recebe o foco do teclado.
+  // Foco itinerante: o dia em foco (ou o mês/ano escolhido) recebe o foco.
   useEffect(() => {
     if (!open) return;
-    gridRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-iso="${focusedIso}"]`)
-      ?.focus({ preventScroll: true });
-  }, [open, focusedIso]);
+    if (mode === "days") {
+      gridRef.current
+        ?.querySelector<HTMLButtonElement>(`[data-iso="${focusedIso}"]`)
+        ?.focus({ preventScroll: true });
+    } else {
+      pickerRef.current
+        ?.querySelector<HTMLButtonElement>("[data-current-pick=\"true\"]")
+        ?.focus({ preventScroll: true });
+    }
+  }, [open, focusedIso, mode]);
 
   function handleTextChange(text: string) {
     const masked = maskDisplay(text);
@@ -247,12 +264,53 @@ export default function DatePicker({
     }
   }
 
+  // Setas/Home/End entre os botões da grade de meses/anos (3 colunas).
+  function handlePickerKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      setMode("days");
+      return;
+    }
+    const buttons = Array.from(pickerRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
+    let next = index;
+    if (event.key in offsets) next = Math.min(buttons.length - 1, Math.max(0, index + offsets[event.key]));
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = buttons.length - 1;
+    else return;
+    event.preventDefault();
+    buttons[next]?.focus();
+  }
+
+  function monthUnavailable(year: number, monthIndex: number) {
+    const first = toIso(year, monthIndex, 1);
+    const last = addDays(addMonths(first, 1), -1);
+    return Boolean((min && last < min.slice(0, 10)) || (max && first > max.slice(0, 10)));
+  }
+
+  function yearUnavailable(year: number) {
+    return Boolean((min && year < Number(min.slice(0, 4))) || (max && year > Number(max.slice(0, 4))));
+  }
+
+  const yearPageStart = Math.floor(view.year / 12) * 12;
   const currentYear = Number(today.slice(0, 4));
-  const firstYear = Math.min(min ? Number(min.slice(0, 4)) : currentYear - 10, view.year);
-  const lastYear = Math.max(max ? Number(max.slice(0, 4)) : currentYear + 10, view.year);
-  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index);
-  const prevDisabled = Boolean(min && toIso(view.year, view.monthIndex, 1) <= min.slice(0, 10));
-  const nextDisabled = Boolean(max && addMonths(toIso(view.year, view.monthIndex, 1), 1) > max.slice(0, 10));
+  // Setas do cabeçalho: mês a mês nos dias, ano a ano nos meses, 12 anos nos anos.
+  const navStep = mode === "days" ? 1 : mode === "months" ? 12 : 144;
+  const prevDisabled =
+    mode === "days"
+      ? Boolean(min && toIso(view.year, view.monthIndex, 1) <= min.slice(0, 10))
+      : mode === "months"
+        ? Boolean(min && view.year <= Number(min.slice(0, 4)))
+        : Boolean(min && yearPageStart <= Number(min.slice(0, 4)));
+  const nextDisabled =
+    mode === "days"
+      ? Boolean(max && addMonths(toIso(view.year, view.monthIndex, 1), 1) > max.slice(0, 10))
+      : mode === "months"
+        ? Boolean(max && view.year >= Number(max.slice(0, 4)))
+        : Boolean(max && yearPageStart + 11 >= Number(max.slice(0, 4)));
+  const navLabel = mode === "days" ? "mês" : mode === "months" ? "ano" : "período de anos";
 
   const describedBy =
     [shownError ? `${inputId}-error` : null, helperText ? `${inputId}-helper` : null].filter(Boolean).join(" ") ||
@@ -260,9 +318,10 @@ export default function DatePicker({
 
   return (
     <div ref={rootRef} className={classNames(inputStyles.field, styles.root, className)}>
-      <label className={inputStyles.label} htmlFor={inputId}>
+      <label className={classNames(inputStyles.label, { "visually-hidden": labelHidden })} htmlFor={inputId}>
         {label}
-        {required && <span className={inputStyles.required}> *</span>}
+        {/* Com rótulo oculto, o asterisco já aparece no rótulo visível do pai. */}
+        {required && !labelHidden && <span className={inputStyles.required}> *</span>}
       </label>
 
       <div ref={controlRef} className={inputStyles.inputWrapper}>
@@ -278,9 +337,9 @@ export default function DatePicker({
           value={displayText}
           required={required}
           disabled={disabled}
-          aria-invalid={Boolean(shownError)}
+          aria-invalid={Boolean(shownError) || invalid}
           aria-describedby={describedBy}
-          className={classNames(inputStyles.input, styles.input, { [inputStyles.inputError]: Boolean(shownError) })}
+          className={classNames(inputStyles.input, styles.input, { [inputStyles.inputError]: Boolean(shownError) || invalid })}
           onChange={(event) => handleTextChange(event.target.value)}
           onBlur={handleBlur}
           onKeyDown={handleInputKeyDown}
@@ -328,49 +387,110 @@ export default function DatePicker({
               <button
                 type="button"
                 className={styles.navButton}
-                aria-label="Mês anterior"
+                aria-label={`Anterior (${navLabel})`}
                 disabled={prevDisabled}
-                onClick={() => setFocusedIso(addMonths(focusedIso, -1))}
+                onClick={() => setFocusedIso(addMonths(focusedIso, -navStep))}
               >
                 <CaretLeft size={16} aria-hidden="true" />
               </button>
               <div className={styles.selects}>
-                <select
-                  aria-label="Mês"
-                  className={styles.select}
-                  value={view.monthIndex}
-                  onChange={(event) => setFocusedIso(addMonths(focusedIso, Number(event.target.value) - view.monthIndex))}
-                >
-                  {MONTH_NAMES.map((month, index) => (
-                    <option key={month} value={index}>
-                      {month}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Ano"
-                  className={styles.select}
-                  value={view.year}
-                  onChange={(event) => setFocusedIso(addMonths(focusedIso, (Number(event.target.value) - view.year) * 12))}
-                >
-                  {years.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
+                {mode === "years" ? (
+                  <span className={styles.periodLabel} aria-live="polite">
+                    {yearPageStart} – {yearPageStart + 11}
+                  </span>
+                ) : (
+                  <>
+                    {mode === "days" ? (
+                      <button
+                        type="button"
+                        className={styles.pickButton}
+                        aria-label={`Mês: ${MONTH_NAMES[view.monthIndex]}. Escolher mês`}
+                        onClick={() => setMode("months")}
+                      >
+                        {MONTH_NAMES[view.monthIndex]}
+                        <CaretDown size={14} aria-hidden="true" />
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={classNames(styles.pickButton, styles.pickYear, { [styles.pickActive]: mode === "months" })}
+                      aria-label={`Ano: ${view.year}. Escolher ano`}
+                      onClick={() => setMode("years")}
+                    >
+                      {view.year}
+                      <CaretDown size={14} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
               </div>
               <button
                 type="button"
                 className={styles.navButton}
-                aria-label="Próximo mês"
+                aria-label={`Próximo (${navLabel})`}
                 disabled={nextDisabled}
-                onClick={() => setFocusedIso(addMonths(focusedIso, 1))}
+                onClick={() => setFocusedIso(addMonths(focusedIso, navStep))}
               >
                 <CaretRight size={16} aria-hidden="true" />
               </button>
             </div>
 
+            {mode !== "days" ? (
+              <div
+                ref={pickerRef}
+                role="group"
+                aria-label={mode === "months" ? `Meses de ${view.year}` : `Anos de ${yearPageStart} a ${yearPageStart + 11}`}
+                className={styles.pickerGrid}
+                onKeyDown={handlePickerKeyDown}
+              >
+                {mode === "months"
+                  ? MONTH_NAMES.map((month, index) => {
+                      const isCurrent = index === view.monthIndex;
+                      return (
+                        <button
+                          type="button"
+                          key={month}
+                          aria-label={`${month} de ${view.year}`}
+                          aria-pressed={isCurrent}
+                          data-current-pick={isCurrent}
+                          disabled={monthUnavailable(view.year, index)}
+                          className={classNames(styles.pickOption, {
+                            [styles.selected]: isCurrent,
+                            [styles.today]: view.year === currentYear && index === Number(today.slice(5, 7)) - 1,
+                          })}
+                          onClick={() => {
+                            setFocusedIso(addMonths(focusedIso, index - view.monthIndex));
+                            setMode("days");
+                          }}
+                        >
+                          {MONTH_SHORT[index]}
+                        </button>
+                      );
+                    })
+                  : Array.from({ length: 12 }, (_, offset) => {
+                      const year = yearPageStart + offset;
+                      const isCurrent = year === view.year;
+                      return (
+                        <button
+                          type="button"
+                          key={year}
+                          aria-pressed={isCurrent}
+                          data-current-pick={isCurrent}
+                          disabled={yearUnavailable(year)}
+                          className={classNames(styles.pickOption, {
+                            [styles.selected]: isCurrent,
+                            [styles.today]: year === currentYear,
+                          })}
+                          onClick={() => {
+                            setFocusedIso(addMonths(focusedIso, (year - view.year) * 12));
+                            setMode("months");
+                          }}
+                        >
+                          {year}
+                        </button>
+                      );
+                    })}
+              </div>
+            ) : (
             <div ref={gridRef} role="grid" aria-label={`${MONTH_NAMES[view.monthIndex]} de ${view.year}`} className={styles.grid} onKeyDown={handleGridKeyDown}>
               <div role="row" className={styles.weekdays}>
                 {WEEKDAY_SHORT.map((day, index) => (
@@ -408,6 +528,7 @@ export default function DatePicker({
                 </div>
               ))}
             </div>
+            )}
 
             {(showToday && todayAllowed) || (clearable && committed) ? (
               <div className={styles.footer}>

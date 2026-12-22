@@ -1,0 +1,82 @@
+/* Uma coluna: cada filtro ocupa toda a largura útil do drawer. */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  width: 100%;
+  min-width: 0;
+}
+
+.fields > * {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.group > * {
+  min-width: 0;
+}
+
+.legend {
+  padding: 0 var(--spacing-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  width: 100%;
+}
+
+.reason {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+}
+
+/* Limpar à esquerda; Cancelar e Aplicar à direita. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  width: 100%;
+}
+
+.clear {
+  margin-right: auto;
+}
+
+/* Celular: Aplicar em destaque na largura toda; Limpar e Cancelar abaixo. */
+@media (max-width: 479px) {
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .apply {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .clear {
+    margin-right: 0;
+  }
+
+  .actions > * {
+    min-height: 44px;
+  }
+}

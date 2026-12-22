@@ -36,6 +36,11 @@
   gap: var(--spacing-2) var(--spacing-3);
 }
 
+/* Barra de filtros do mapa: o espaçamento vem do gap da coluna. */
+.root .toolbar {
+  margin-bottom: 0;
+}
+
 .layers,
 .toolbarActions {
   display: flex;
@@ -125,21 +130,6 @@
 /* ------------------------------------------------------------------ */
 /* Filtros                                                             */
 /* ------------------------------------------------------------------ */
-
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--spacing-3);
-}
-
-.filterFooter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2) var(--spacing-4);
-  margin-top: var(--spacing-3);
-}
 
 .muted {
   margin: 0;
@@ -827,6 +817,10 @@
   .toolbar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .toolbar .toolbarActions {
+    flex: 1 1 100%;
   }
 
   .layers {

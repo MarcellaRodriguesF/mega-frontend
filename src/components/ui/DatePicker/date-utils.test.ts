@@ -3,6 +3,13 @@ import { test } from "node:test";
 
 import {
   addDays,
+  addMinutesToTime,
+  dateTimeToDisplay,
+  isValidTime,
+  joinDateTime,
+  maskTime,
+  monthRange,
+  splitDateTime,
   addMonths,
   displayToIso,
   isOutOfRange,
@@ -64,4 +71,35 @@ test("limites inclusivos", () => {
 
 test("hoje usa o relógio local", () => {
   assert.equal(todayIso(new Date(2026, 11, 21, 23, 59)), "2026-12-21");
+});
+
+test("valida e mascara a hora", () => {
+  assert.equal(isValidTime("23:59"), true);
+  assert.equal(isValidTime("24:00"), false);
+  assert.equal(isValidTime("12:60"), false);
+  assert.equal(isValidTime("9:30"), false);
+  assert.equal(maskTime("0930"), "09:30");
+  assert.equal(maskTime("09:3a"), "09:3");
+  assert.equal(maskTime("12345"), "12:34");
+});
+
+test("soma minutos sem trocar de dia", () => {
+  assert.equal(addMinutesToTime("23:59", 1), "00:00");
+  assert.equal(addMinutesToTime("00:00", -1), "23:59");
+  assert.equal(addMinutesToTime("", 60), "01:00");
+});
+
+test("separa e junta data e hora sem conversão de fuso", () => {
+  assert.deepEqual(splitDateTime("2026-12-31T23:45"), { date: "2026-12-31", time: "23:45" });
+  assert.deepEqual(splitDateTime(""), { date: "", time: "" });
+  assert.equal(joinDateTime("2026-12-31", "23:45"), "2026-12-31T23:45");
+  assert.equal(joinDateTime("2026-12-31", "23:4"), "");
+  assert.equal(joinDateTime("2026-02-30", "10:00"), "");
+  assert.equal(dateTimeToDisplay("2026-01-05T08:07"), "05/01/2026 08:07");
+});
+
+test("intervalo do mês: primeiro ao último dia, inclusive fevereiro bissexto", () => {
+  assert.deepEqual(monthRange("2026-12-22"), { from: "2026-12-01", to: "2026-12-31" });
+  assert.deepEqual(monthRange("2028-02-10"), { from: "2028-02-01", to: "2028-02-29" });
+  assert.deepEqual(monthRange("2026-04-30"), { from: "2026-04-01", to: "2026-04-30" });
 });

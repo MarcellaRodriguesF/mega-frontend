@@ -20,7 +20,7 @@
   position: relative;
 }
 
-/* Ação operacional principal (Iniciar atendimento / Concluir chamado). */
+/* Ação operacional principal (Registrar atualização). */
 .primaryAction {
   gap: 0.4rem;
 }
@@ -96,42 +96,52 @@
   overflow-wrap: anywhere;
 }
 
-.drawerActions,
-.dialogActions {
+.drawerActions {
   display: flex;
   align-items: center;
   gap: 0.65rem;
 }
-.drawerActions,
-.dialogActions {
+.drawerActions {
   justify-content: flex-end;
 }
-.confirmOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
+.updateForm {
   display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: rgb(15 23 42 / 48%);
-}
-.confirmDialog {
-  display: grid;
-  width: min(520px, 100%);
-  max-height: min(90vh, 760px);
   gap: 1rem;
-  overflow: auto;
-  padding: 1.4rem;
-  border-radius: 1rem;
-  background: var(--color-surface, #fff);
-  box-shadow: 0 20px 70px rgb(0 0 0 / 20%);
 }
-.confirmDialog h2,
-.confirmDialog p {
+.currentStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface-muted, var(--color-surface));
+}
+.currentStatus > span {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.fieldHint {
+  margin: -0.5rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+.formError {
   margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--color-danger-light);
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
-.confirmDialog p {
-  color: var(--color-text-secondary, #64748b);
+.updateNote {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 900px) {
@@ -151,8 +161,7 @@
   .detailGrid {
     grid-template-columns: 1fr;
   }
-  .drawerActions,
-  .dialogActions {
+  .drawerActions {
     align-items: stretch;
     flex-direction: column-reverse;
   }

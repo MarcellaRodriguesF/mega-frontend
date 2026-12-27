@@ -1,12 +1,18 @@
 "use client";
 
-import { Plus, Trash, UsersThree } from "@phosphor-icons/react";
+import { useState } from "react";
 
+import Button from "@/components/ui/Button/Button";
+import DataTable from "@/components/ui/DataTable/DataTable";
+import IconButton from "@/components/ui/IconButton/IconButton";
 import Input from "@/components/ui/Input/Input";
+import Select from "@/components/ui/Select/Select";
+import Drawer from "@/components/layout/Drawer/Drawer";
 import type { DailyReportLabor, LaborSuggestions } from "@/services/api/daily-reports/daily-reports.types";
 import styles from "./DailyReport.module.css";
 
 type LaborRow = Omit<DailyReportLabor, "id">;
+type IndexedRow = LaborRow & { index: number };
 
 interface LaborSectionProps {
   rows: LaborRow[];
@@ -19,156 +25,180 @@ const DEFAULT_ROLES = ["Técnico de instalação I", "Técnico de instalação I
 
 const emptyRow = (): LaborRow => ({ role: "", quantity: 1, userId: null, providerId: null, professionalName: null, companyName: null, notes: null });
 
-/** Nome exibido para quem está na linha (usuário, nome livre, fornecedor). */
+const sameRow = (a: Pick<LaborRow, "role" | "professionalName" | "companyName">, b: Pick<LaborRow, "role" | "professionalName" | "companyName">) =>
+  a.role === b.role && a.professionalName === b.professionalName && a.companyName === b.companyName;
+
+/** Nome exibido para quem está na linha (profissional e/ou fornecedor). */
 export function laborWho(row: LaborRow) {
   return [row.professionalName, row.companyName].filter(Boolean).join(" — ") || "—";
 }
 
-/**
- * Mão de obra: reaproveita usuários e provedores já cadastrados (o vínculo é
- * feito quando o nome digitado corresponde a um cadastro) e aceita texto livre
- * para profissionais e fornecedores sem cadastro, como pede a operação.
- */
-export default function LaborSection({ rows, suggestions, editable, onChange }: LaborSectionProps) {
+function LaborDrawer({
+  open,
+  initial,
+  suggestions,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  initial: LaborRow;
+  suggestions: LaborSuggestions | undefined;
+  onClose: () => void;
+  onSave: (row: LaborRow) => void;
+}) {
+  const [row, setRow] = useState<LaborRow>(initial);
   const users = suggestions?.users ?? [];
   const providers = suggestions?.providers ?? [];
+  const recent = suggestions?.recent ?? [];
   const roles = [...new Set([...(suggestions?.roles ?? []), ...DEFAULT_ROLES])];
-  const recent = (suggestions?.recent ?? []).filter(
-    (item) => !rows.some((row) => row.role === item.role && row.professionalName === item.professionalName && row.companyName === item.companyName),
-  );
+  const patch = (changes: Partial<LaborRow>) => setRow((current) => ({ ...current, ...changes }));
+  const match = (list: { id: string; name: string }[], value: string) =>
+    list.find((item) => item.name.toLocaleLowerCase("pt-BR") === value.trim().toLocaleLowerCase("pt-BR"));
+  const valid = Boolean(row.role.trim() && (row.professionalName?.trim() || row.companyName?.trim()));
 
-  function patch(index: number, changes: Partial<LaborRow>) {
-    onChange(rows.map((row, position) => (position === index ? { ...row, ...changes } : row)));
-  }
-
-  function setProfessional(index: number, value: string) {
-    const user = users.find((item) => item.name.toLocaleLowerCase("pt-BR") === value.trim().toLocaleLowerCase("pt-BR"));
-    patch(index, { professionalName: value || null, userId: user?.id ?? null });
-  }
-
-  function setCompany(index: number, value: string) {
-    const provider = providers.find((item) => item.name.toLocaleLowerCase("pt-BR") === value.trim().toLocaleLowerCase("pt-BR"));
-    patch(index, { companyName: value || null, providerId: provider?.id ?? null });
-  }
-
-  if (!editable) {
-    return rows.length ? (
-      <div className={styles.tableScroll}>
-        <table className={styles.readTable}>
-          <thead>
-            <tr>
-              <th>Mão de obra</th>
-              <th>Profissional/Fornecedor</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                <td>
-                  {row.quantity} {row.role.toLocaleUpperCase("pt-BR")}
-                </td>
-                <td>
-                  {laborWho(row).toLocaleUpperCase("pt-BR")}
-                  {row.notes ? <span className={styles.description}>{row.notes}</span> : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={initial.role ? "Editar profissional" : "Adicionar profissional"}
+      description="Reaproveita usuários e provedores cadastrados; nomes sem cadastro também são aceitos."
+      footer={
+        <>
+          <Button variant="outline" text="Cancelar" onClick={onClose} />
+          <Button text="Salvar" disabled={!valid} onClick={() => onSave({ ...row, role: row.role.trim() })} />
+        </>
+      }
+    >
+      <div className={styles.stack}>
+        {recent.length && !initial.role ? (
+          <Select
+            id="labor-recent"
+            label="Preencher com a equipe de diários anteriores"
+            placeholder={null}
+            options={[{ value: "", label: "Selecione (opcional)" }, ...recent.map((item, index) => ({ value: String(index), label: `${item.role}: ${item.professionalName ?? item.companyName}` }))]}
+            value=""
+            onChange={(event) => {
+              const item = recent[Number(event.target.value)];
+              if (item) patch(item);
+            }}
+          />
+        ) : null}
+        <datalist id="labor-roles">
+          {roles.map((role) => (
+            <option key={role} value={role} />
+          ))}
+        </datalist>
+        <datalist id="labor-users">
+          {users.map((user) => (
+            <option key={user.id} value={user.name} />
+          ))}
+        </datalist>
+        <datalist id="labor-providers">
+          {providers.map((provider) => (
+            <option key={provider.id} value={provider.name} />
+          ))}
+        </datalist>
+        <Input id="labor-role" label="Função" list="labor-roles" required placeholder="Ex.: Técnico de instalação I" value={row.role} maxLength={120} onChange={(event) => patch({ role: event.target.value })} />
+        <Input
+          id="labor-quantity"
+          label="Quantidade"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={999}
+          value={String(row.quantity)}
+          onChange={(event) => patch({ quantity: Math.min(999, Math.max(1, Number(event.target.value) || 1)) })}
+        />
+        <Input
+          id="labor-person"
+          label="Profissional"
+          list="labor-users"
+          placeholder="Nome do profissional"
+          value={row.professionalName ?? ""}
+          maxLength={150}
+          helperText={row.userId ? "Vinculado ao cadastro de usuários" : undefined}
+          onChange={(event) => patch({ professionalName: event.target.value || null, userId: match(users, event.target.value)?.id ?? null })}
+        />
+        <Input
+          id="labor-company"
+          label="Empresa ou fornecedor"
+          list="labor-providers"
+          value={row.companyName ?? ""}
+          maxLength={150}
+          helperText={row.providerId ? "Vinculado ao cadastro de provedores" : "Informe o profissional, o fornecedor ou ambos."}
+          onChange={(event) => patch({ companyName: event.target.value || null, providerId: match(providers, event.target.value)?.id ?? null })}
+        />
+        <Input id="labor-notes" label="Observações" value={row.notes ?? ""} maxLength={2000} onChange={(event) => patch({ notes: event.target.value || null })} />
       </div>
-    ) : (
-      <p className={styles.muted}>Nenhum profissional registrado.</p>
-    );
+    </Drawer>
+  );
+}
+
+/**
+ * Mão de obra no padrão das listagens da MEGA: tabela (cartões no celular) e
+ * inclusão/edição em Drawer. Segue a estrutura "Profissional/Função ·
+ * Profissional/Fornecedor" do relatório de referência.
+ */
+export default function LaborSection({ rows, suggestions, editable, onChange }: LaborSectionProps) {
+  const [editing, setEditing] = useState<{ index: number | null; row: LaborRow } | null>(null);
+  const recent = (suggestions?.recent ?? []).filter((item) => !rows.some((row) => sameRow(row, item)));
+  const data: IndexedRow[] = rows.map((row, index) => ({ ...row, index }));
+
+  function save(row: LaborRow) {
+    if (!editing) return;
+    onChange(editing.index === null ? [...rows, row] : rows.map((current, position) => (position === editing.index ? row : current)));
+    setEditing(null);
   }
 
   return (
     <div className={styles.stack}>
-      <datalist id="labor-roles">
-        {roles.map((role) => (
-          <option key={role} value={role} />
-        ))}
-      </datalist>
-      <datalist id="labor-users">
-        {users.map((user) => (
-          <option key={user.id} value={user.name} />
-        ))}
-      </datalist>
-      <datalist id="labor-providers">
-        {providers.map((provider) => (
-          <option key={provider.id} value={provider.name} />
-        ))}
-      </datalist>
+      <DataTable<IndexedRow>
+        columns={[
+          { key: "role", header: "Profissional/Função", mobileRole: "title", render: (row) => `${row.quantity} ${row.role}` },
+          {
+            key: "who",
+            header: "Profissional/Fornecedor",
+            render: (row) => (
+              <span>
+                {laborWho(row)}
+                {row.notes ? <span className={styles.description}>{row.notes}</span> : null}
+              </span>
+            ),
+          },
+        ]}
+        data={data}
+        getRowKey={(row) => String(row.index)}
+        pagination={false}
+        emptyMessage="Nenhum profissional registrado."
+        onRowClick={editable ? (row) => setEditing({ index: row.index, row }) : undefined}
+        actions={
+          editable
+            ? (row) => (
+                <>
+                  <IconButton action="edit" size="sm" label="Editar profissional" onClick={() => setEditing({ index: row.index, row })} />
+                  <IconButton action="delete" size="sm" label="Remover profissional" onClick={() => onChange(rows.filter((_, position) => position !== row.index))} />
+                </>
+              )
+            : undefined
+        }
+      />
 
-      {rows.map((row, index) => (
-        <div className={styles.itemCard} key={index}>
-          <div className={styles.itemHeader}>
-            <p className={styles.itemTitle}>
-              {row.quantity} {row.role || "Nova função"}
-            </p>
-            <button type="button" className={styles.iconAction} data-danger="true" aria-label="Remover profissional" onClick={() => onChange(rows.filter((_, position) => position !== index))}>
-              <Trash size={18} />
-            </button>
-          </div>
-          <div className={styles.grid2}>
-            <Input id={`labor-role-${index}`} label="Função" list="labor-roles" required value={row.role} maxLength={120} onChange={(event) => patch(index, { role: event.target.value })} />
-            <Input
-              id={`labor-quantity-${index}`}
-              label="Quantidade"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={999}
-              value={String(row.quantity)}
-              onChange={(event) => patch(index, { quantity: Math.min(999, Math.max(1, Number(event.target.value) || 1)) })}
+      {editable ? (
+        <div className={styles.row}>
+          <Button variant="outline" text="Adicionar profissional" onClick={() => setEditing({ index: null, row: emptyRow() })} />
+          {recent.length ? (
+            <Button
+              variant="outline"
+              text={`Adicionar equipe recente (${recent.length})`}
+              onClick={() => onChange([...rows, ...recent.map((item) => ({ ...emptyRow(), ...item }))])}
             />
-            <Input
-              id={`labor-person-${index}`}
-              label="Profissional"
-              list="labor-users"
-              placeholder="Nome do profissional"
-              value={row.professionalName ?? ""}
-              maxLength={150}
-              helperText={row.userId ? "Vinculado ao cadastro de usuários" : undefined}
-              onChange={(event) => setProfessional(index, event.target.value)}
-            />
-            <Input
-              id={`labor-company-${index}`}
-              label="Empresa ou fornecedor"
-              list="labor-providers"
-              placeholder="Opcional"
-              value={row.companyName ?? ""}
-              maxLength={150}
-              helperText={row.providerId ? "Vinculado ao cadastro de provedores" : undefined}
-              onChange={(event) => setCompany(index, event.target.value)}
-            />
-          </div>
-          <Input id={`labor-notes-${index}`} label="Observações" placeholder="Opcional" value={row.notes ?? ""} maxLength={2000} onChange={(event) => patch(index, { notes: event.target.value || null })} />
-        </div>
-      ))}
-
-      {recent.length ? (
-        <div className={styles.stack}>
-          <span className={styles.muted}>Equipe de diários anteriores desta obra — toque para adicionar:</span>
-          <div className={styles.chips}>
-            {recent.slice(0, 12).map((item, index) => (
-              <button key={index} type="button" className={styles.chip} onClick={() => onChange([...rows, { ...emptyRow(), ...item }])}>
-                + {item.role}: {item.professionalName ?? item.companyName}
-              </button>
-            ))}
-          </div>
+          ) : null}
         </div>
       ) : null}
 
-      <div className={styles.addButtons}>
-        <button type="button" className={styles.dashedButton} onClick={() => onChange([...rows, emptyRow()])}>
-          <Plus size={18} /> Adicionar profissional
-        </button>
-        {recent.length > 1 ? (
-          <button type="button" className={styles.dashedButton} onClick={() => onChange([...rows, ...recent.map((item) => ({ ...emptyRow(), ...item }))])}>
-            <UsersThree size={18} /> Adicionar toda a equipe recente
-          </button>
-        ) : null}
-      </div>
+      {editing ? (
+        <LaborDrawer open initial={editing.row} suggestions={suggestions} onClose={() => setEditing(null)} onSave={save} />
+      ) : null}
     </div>
   );
 }

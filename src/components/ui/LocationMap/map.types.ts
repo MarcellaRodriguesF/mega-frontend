@@ -7,9 +7,9 @@ export interface MapLocation {
   description?: string;
 }
 
-export interface GoogleMapProps {
+export interface BaseMapProps {
   locations: MapLocation[];
-  initialCenter?: google.maps.LatLngLiteral;
+  initialCenter?: { lat: number; lng: number };
   initialZoom?: number;
   height?: number | string;
   className?: string;

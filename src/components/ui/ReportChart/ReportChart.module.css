@@ -1,0 +1,217 @@
+/*
+ * Cores de série validadas (scripts/validate_palette da skill de dataviz):
+ * claro sobre #fcfcfc e escuro sobre a superfície escura da MEGA.
+ * Ordem fixa: 1 verde MEGA, 2 azul, 3 âmbar. Texto nunca usa a cor da série.
+ */
+.chart {
+  --chart-1: #046939;
+  --chart-2: #2563eb;
+  --chart-3: #d97706;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+}
+
+:global([data-theme="dark"]) .chart {
+  --chart-1: #3bae63;
+  --chart-2: #7397f2;
+  --chart-3: #c8912b;
+}
+
+.title {
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.chart [data-series="0"] {
+  background: var(--chart-1);
+}
+
+.chart [data-series="1"] {
+  background: var(--chart-2);
+}
+
+.chart [data-series="2"] {
+  background: var(--chart-3);
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(280px, 70%);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.tooltip[data-visible="true"] {
+  opacity: 1;
+}
+
+.tooltip strong {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+/* Barras horizontais ------------------------------------------------ */
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(96px, 32%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.barLabel {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barTrack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.barLine {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.bar {
+  display: block;
+  height: 12px;
+  max-width: calc(100% - 56px);
+  border-radius: 0 4px 4px 0;
+  outline: none;
+  cursor: default;
+  transition: filter 120ms ease;
+}
+
+.bar:hover,
+.bar:focus-visible,
+.column:hover,
+.column:focus-visible {
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-text-secondary);
+}
+
+.barValue {
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Colunas por período ----------------------------------------------- */
+
+.columns {
+  display: grid;
+  gap: var(--spacing-1);
+  align-items: end;
+  height: 240px;
+  padding-top: var(--spacing-2);
+}
+
+.columnSlot {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-width: 0;
+}
+
+.columnGroup {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.column {
+  display: block;
+  width: min(22px, 40%);
+  border-radius: 4px 4px 0 0;
+  outline: none;
+  cursor: default;
+}
+
+.columnLabel {
+  overflow: hidden;
+  padding-top: var(--spacing-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .barRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-1);
+  }
+
+  .columns {
+    height: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip,
+  .bar {
+    transition: none;
+  }
+}

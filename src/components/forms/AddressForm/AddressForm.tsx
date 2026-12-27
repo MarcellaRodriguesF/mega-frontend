@@ -34,6 +34,12 @@ interface AddressFormProps {
   errors?: AddressFormErrors;
   disabled?: boolean;
   initialZipCode?: string | null;
+  /**
+   * Endereço preenchido por outra fonte (ex.: consulta de CNPJ). Não dispara a
+   * consulta do CEP por cima dele e seleciona a cidade quando o IBGE carregar.
+   * Troque `key` a cada novo preenchimento.
+   */
+  externalFill?: { key: number; zipCode: string; city: string; state: string } | null;
 }
 
 interface ViaCepResponse {
@@ -69,6 +75,7 @@ export default function AddressForm({
   errors = {},
   disabled = false,
   initialZipCode = null,
+  externalFill = null,
 }: AddressFormProps) {
   const [isSearchingCep, setIsSearchingCep] = useState(false);
   const [cepMessage, setCepMessage] = useState("");
@@ -123,6 +130,15 @@ export default function AddressForm({
     value.state,
     handleChange,
   ]);
+
+  // Endereço vindo de outra fonte: marca o CEP como já consultado e agenda a cidade.
+  useEffect(() => {
+    if (!externalFill) return;
+    lastSearchedCep.current = externalFill.zipCode.replace(/\D/g, "");
+    pendingCepCity.current = externalFill.city
+      ? { city: externalFill.city, state: externalFill.state }
+      : null;
+  }, [externalFill]);
 
   // Consulta automaticamente o CEP quando ele é alterado.
   useEffect(() => {

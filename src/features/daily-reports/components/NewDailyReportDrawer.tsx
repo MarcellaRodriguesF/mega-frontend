@@ -5,92 +5,108 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import Button from "@/components/ui/Button/Button";
-import Input from "@/components/ui/Input/Input";
-import Select from "@/components/ui/Select/Select";
+import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
+import DatePicker from "@/components/ui/DatePicker/DatePicker";
+import { todayIso } from "@/components/ui/DatePicker/date-utils";
 import Drawer from "@/components/layout/Drawer/Drawer";
 import { useToast } from "@/contexts/ToastContext";
-import { ApiError } from "@/services/api/api-client";
 import { dailyReportsApi } from "@/services/api/daily-reports/daily-reports.api";
-import { dailyReportErrorMessage, todayIso } from "../daily-report-rules";
+import { dailyReportErrorMessage, formatDate } from "../daily-report-rules";
+import LinkFields, { type LinkValue } from "./LinkFields";
 import styles from "./DailyReport.module.css";
 
 interface NewDailyReportDrawerProps {
   open: boolean;
   onClose: () => void;
-  /** Obra já definida (aba da implantação). */
-  implementationId?: string;
+  /** Vínculos já conhecidos (ex.: aba Diário de Obra da implantação). */
+  initialLinks?: LinkValue;
 }
 
-/** Abertura do diário: obra + data (hoje por padrão). O número é gerado pelo servidor. */
-export default function NewDailyReportDrawer({ open, onClose, implementationId }: NewDailyReportDrawerProps) {
+const NO_LINKS: LinkValue = { companyId: null, implementationId: null };
+
+/**
+ * Abertura do diário: data e, opcionalmente, cliente e implantação.
+ * O número é gerado pelo servidor (sequência única geral).
+ */
+export default function NewDailyReportDrawer({ open, onClose, initialLinks = NO_LINKS }: NewDailyReportDrawerProps) {
   const router = useRouter();
   const toast = useToast();
-  const [selected, setSelected] = useState(implementationId ?? "");
-  const [reportDate, setReportDate] = useState(todayIso());
+  const [reportDate, setReportDate] = useState(todayIso);
+  const [links, setLinks] = useState<LinkValue>(initialLinks);
   const [copyLabor, setCopyLabor] = useState(true);
-  const implementationsQuery = useQuery({
-    queryKey: ["daily-report-implementations"],
-    queryFn: async () => (await dailyReportsApi.catalogImplementations()).data,
+  const today = todayIso();
+  const futureDate = Boolean(reportDate) && reportDate > today;
+
+  // Só oferece a cópia quando existe diário anterior da mesma obra com equipe.
+  const previousQuery = useQuery({
+    queryKey: ["daily-report-previous-labor", links.implementationId, links.companyId],
+    queryFn: async () => (await dailyReportsApi.previousLabor(links)).data,
     enabled: open,
   });
-  const options = (implementationsQuery.data ?? [])
-    .filter((item) => item.canOpenDailyReport)
-    .map((item) => ({ value: item.id, label: item.companyName ? `${item.name} — ${item.companyName}` : item.name }));
-  const target = implementationId ?? selected;
-  const blocked = implementationId ? implementationsQuery.data?.find((item) => item.id === implementationId && !item.canOpenDailyReport) : null;
+  const previous = previousQuery.data ?? null;
+
+  const close = () => {
+    setReportDate(todayIso());
+    setLinks(initialLinks);
+    setCopyLabor(true);
+    onClose();
+  };
 
   const create = useMutation({
-    mutationFn: () => dailyReportsApi.create({ implementationId: target, reportDate, copyLaborFromPrevious: copyLabor }),
+    mutationFn: () =>
+      dailyReportsApi.create({
+        reportDate,
+        companyId: links.companyId,
+        implementationId: links.implementationId,
+        workName: null,
+        copyLaborFromPrevious: Boolean(previous) && copyLabor,
+      }),
     onSuccess: (response) => {
       toast.success(`Diário nº ${response.data.number} aberto.`);
-      onClose();
+      close();
       router.push(`/daily-reports/${response.data.id}`);
     },
-    onError: (error) => {
-      const existing = error instanceof ApiError && error.code === "DAILY_REPORT_DATE_TAKEN" ? error.details?.find((item) => item.field === "existingId")?.message : null;
-      if (existing) {
-        toast.error(`${error instanceof Error ? error.message : ""} Abrindo o diário existente.`);
-        onClose();
-        router.push(`/daily-reports/${existing}`);
-        return;
-      }
-      toast.error(dailyReportErrorMessage(error, "Não foi possível abrir o diário."));
-    },
+    onError: (error) => toast.error(dailyReportErrorMessage(error, "Não foi possível abrir o diário.")),
   });
 
   return (
     <Drawer
       open={open}
-      onClose={onClose}
-      title="Abrir diário de obra"
+      onClose={close}
+      title="Novo diário de obra"
       description="Abra o diário no início do expediente e preencha ao longo do dia. Tudo é salvo automaticamente."
       footer={
         <>
-          <Button variant="outline" text="Cancelar" onClick={onClose} />
-          <Button text="Abrir diário" textLoading="Abrindo..." loading={create.isPending} disabled={!target || !reportDate || Boolean(blocked)} onClick={() => create.mutate()} />
+          <Button variant="outline" text="Cancelar" onClick={close} />
+          <Button
+            text="Abrir diário"
+            textLoading="Abrindo..."
+            loading={create.isPending}
+            disabled={!reportDate || futureDate}
+            onClick={() => create.mutate()}
+          />
         </>
       }
     >
       <div className={styles.stack}>
-        {!implementationId ? (
-          <Select
-            id="new-report-implementation"
-            label="Obra (implantação)"
-            required
-            placeholder={implementationsQuery.isLoading ? "Carregando obras..." : "Selecione a obra"}
-            options={options}
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
+        <DatePicker
+          label="Data do diário"
+          required
+          showToday
+          max={today}
+          value={reportDate}
+          error={futureDate ? "O diário registra o que foi executado: use hoje ou uma data anterior." : undefined}
+          onChange={setReportDate}
+        />
+        <LinkFields idPrefix="new-report" enabled={open} value={links} onChange={(value) => setLinks(value)} />
+        {previous ? (
+          <CheckBoxInput
+            id="new-report-copy-labor"
+            label={`Copiar a mão de obra do diário nº ${previous.number} (${formatDate(previous.reportDate)})`}
+            helperText={`${previous.workers} profissional(is) em ${previous.rows} linha(s). Você pode ajustar depois.`}
+            checked={copyLabor}
+            onChange={(event) => setCopyLabor(event.target.checked)}
           />
-        ) : null}
-        {blocked ? <p className={styles.muted}>Esta obra não aceita diários no estado atual (aguardando recebimento ou encerrada).</p> : null}
-        <Input id="new-report-date" label="Data do diário" type="date" required max={todayIso()} value={reportDate} onChange={(event) => setReportDate(event.target.value)} />
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={copyLabor} onChange={(event) => setCopyLabor(event.target.checked)} />
-          Copiar a mão de obra do último diário desta obra
-        </label>
-        {!options.length && !implementationsQuery.isLoading && !implementationId ? (
-          <p className={styles.muted}>Nenhuma obra em andamento disponível. O diário só pode ser aberto depois do recebimento da implantação.</p>
         ) : null}
       </div>
     </Drawer>

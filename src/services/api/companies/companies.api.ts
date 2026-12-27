@@ -6,7 +6,9 @@ import type {
   CompaniesResponse,
   CompanyResponse,
   UpdateCompanyRequest,
+  CnpjLookupResult,
 } from "./companies.types";
+import type { ApiSuccess } from "../auth/auth.types";
 
 export const companiesApi = {
   create(data: CreateCompanyRequest): Promise<CreateCompanyResponse> {
@@ -23,6 +25,11 @@ export const companiesApi = {
 
   update(id: string, data: UpdateCompanyRequest): Promise<CompanyResponse> {
     return apiClient.patch<CompanyResponse>(`/companies/${id}`, data);
+  },
+
+  /** Consulta o CNPJ em fonte externa (pelo backend) para preencher o formulário. */
+  lookupCnpj(cnpj: string, signal?: AbortSignal): Promise<ApiSuccess<CnpjLookupResult>> {
+    return apiClient.get<ApiSuccess<CnpjLookupResult>>(`/companies/cnpj-lookup/${encodeURIComponent(cnpj)}`, { signal });
   },
 
   delete(id: string): Promise<void> {

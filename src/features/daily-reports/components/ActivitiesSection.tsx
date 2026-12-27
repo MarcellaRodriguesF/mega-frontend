@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ListChecks, Plus, Trash, TreeStructure } from "@phosphor-icons/react";
 
 import Button from "@/components/ui/Button/Button";
+import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
+import DataTable from "@/components/ui/DataTable/DataTable";
+import { FilterDrawerGroup } from "@/components/ui/FilterDrawer/FilterDrawer";
+import IconButton from "@/components/ui/IconButton/IconButton";
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
@@ -24,10 +27,13 @@ import type { DraftContent } from "../offline-store";
 import styles from "./DailyReport.module.css";
 
 type ActivityRow = DraftContent["activities"][number];
+type OrderedRow = ActivityRow & { code: string };
 
 interface ActivitiesSectionProps {
   rows: ActivityRow[];
   planned: PlannedActivityOption[];
+  /** Sem implantação vinculada não há planejamento para relacionar. */
+  hasImplementation: boolean;
   editable: boolean;
   canAdjustProgress: boolean;
   onChange: (rows: ActivityRow[]) => void;
@@ -49,8 +55,8 @@ const emptyActivity = (parentId: string | null = null): ActivityRow => ({
 });
 
 /** Ordena principal → subatividades e calcula a numeração 1, 1.1, 1.2 (igual ao backend e ao PDF). */
-export function orderedActivities(rows: ActivityRow[]) {
-  const result: (ActivityRow & { code: string })[] = [];
+export function orderedActivities(rows: ActivityRow[]): OrderedRow[] {
+  const result: OrderedRow[] = [];
   rows
     .filter((row) => !row.parentId)
     .forEach((root, rootIndex) => {
@@ -66,89 +72,209 @@ function parseQuantity(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+const quantityText = (value: number | null) => (value === null ? "" : String(value).replace(".", ","));
+const clampPercent = (value: string) => (value === "" ? null : Math.min(100, Math.max(0, Number(value))));
+
 function effectiveProgress(row: ActivityRow) {
   const computed = computeProgress(row.status, row.plannedQuantity, row.executedQuantity);
   if (computed === null) return { value: row.progressPercent ?? 0, computed: null };
   return { value: row.progressManual && row.progressPercent !== null ? row.progressPercent : computed, computed };
 }
 
-function PlannedPicker({ open, planned, onClose, onPick }: { open: boolean; planned: PlannedActivityOption[]; onClose: () => void; onPick: (items: PlannedActivityOption[]) => void }) {
+function PlannedPicker({ planned, onClose, onPick }: { planned: PlannedActivityOption[]; onClose: () => void; onPick: (items: PlannedActivityOption[]) => void }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const filtered = planned.filter((item) => `${item.name} ${item.stage?.name ?? ""}`.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")));
+  const term = search.toLocaleLowerCase("pt-BR");
+  const filtered = planned.filter((item) => `${item.name} ${item.stage?.name ?? ""}`.toLocaleLowerCase("pt-BR").includes(term));
   const groups = new Map<string, PlannedActivityOption[]>();
   for (const item of filtered) {
     const key = item.stage?.name ?? "Atividades sem etapa";
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  const close = () => {
-    setSelected([]);
-    setSearch("");
-    onClose();
-  };
   return (
     <Drawer
-      open={open}
-      onClose={close}
+      open
+      onClose={onClose}
       title="Selecionar atividades planejadas"
-      description="Registre a execução real das atividades do planejamento da obra. O planejamento não é alterado."
+      description="Registre a execução real das atividades do planejamento da implantação. O planejamento não é alterado."
       footer={
         <>
-          <Button variant="outline" text="Cancelar" onClick={close} />
+          <Button variant="outline" text="Cancelar" onClick={onClose} />
           <Button
             text={selected.length ? `Adicionar ${selected.length}` : "Adicionar"}
             disabled={!selected.length}
-            onClick={() => {
-              onPick(planned.filter((item) => selected.includes(item.id)));
-              close();
-            }}
+            onClick={() => onPick(planned.filter((item) => selected.includes(item.id)))}
           />
         </>
       }
     >
       <div className={styles.stack}>
         <Input id="planned-search" label="Buscar" placeholder="Nome da atividade ou etapa" value={search} onChange={(event) => setSearch(event.target.value)} />
-        {!planned.length ? <p className={styles.muted}>Esta obra ainda não tem atividades planejadas. Use “Nova atividade” para registrar livremente.</p> : null}
+        {!planned.length ? <p className={styles.muted}>Esta implantação ainda não tem atividades planejadas. Use “Nova atividade” para registrar livremente.</p> : null}
         {[...groups.entries()].map(([stage, items]) => (
-          <div key={stage}>
-            <p className={styles.stageLabel}>{stage}</p>
-            <ul className={styles.pickerList}>
-              {items.map((item) => {
-                const isSelected = selected.includes(item.id);
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={styles.pickerItem}
-                      aria-pressed={isSelected}
-                      onClick={() => setSelected((current) => (isSelected ? current.filter((id) => id !== item.id) : [...current, item.id]))}
-                    >
-                      <strong>{item.name}</strong>
-                      <span className={styles.muted}>
-                        {item.plannedStartAt && item.plannedEndAt ? `Planejada ${formatDate(item.plannedStartAt)} a ${formatDate(item.plannedEndAt)}` : "Sem datas planejadas"}
-                        {item.execution.entries
-                          ? ` · ${item.execution.entries} registro(s), realizado acumulado ${formatQuantity(item.execution.executedTotal)}${item.execution.unit ? ` ${item.execution.unit}` : ""}`
-                          : ""}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          <FilterDrawerGroup key={stage} legend={stage}>
+            {items.map((item) => (
+              <CheckBoxInput
+                key={item.id}
+                id={`planned-${item.id}`}
+                label={item.name}
+                helperText={[
+                  item.plannedStartAt && item.plannedEndAt ? `Planejada de ${formatDate(item.plannedStartAt)} a ${formatDate(item.plannedEndAt)}` : "Sem datas planejadas",
+                  item.execution.entries
+                    ? `${item.execution.entries} registro(s), realizado acumulado ${formatQuantity(item.execution.executedTotal)}${item.execution.unit ? ` ${item.execution.unit}` : ""}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                checked={selected.includes(item.id)}
+                onChange={(event) => setSelected((current) => (event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id)))}
+              />
+            ))}
+          </FilterDrawerGroup>
         ))}
       </div>
     </Drawer>
   );
 }
 
-export default function ActivitiesSection({ rows, planned, editable, canAdjustProgress, onChange }: ActivitiesSectionProps) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const ordered = useMemo(() => orderedActivities(rows), [rows]);
-  const plannedOptions = planned.map((item) => ({ value: item.id, label: item.stage ? `${item.stage.name} › ${item.name}` : item.name }));
+function ActivityDrawer({
+  initial,
+  isNew,
+  parentCode,
+  planned,
+  hasImplementation,
+  canAdjustProgress,
+  onClose,
+  onSave,
+}: {
+  initial: ActivityRow;
+  isNew: boolean;
+  parentCode: string | null;
+  planned: PlannedActivityOption[];
+  hasImplementation: boolean;
+  canAdjustProgress: boolean;
+  onClose: () => void;
+  onSave: (row: ActivityRow) => void;
+}) {
+  const [row, setRow] = useState<ActivityRow>(initial);
+  const patch = (changes: Partial<ActivityRow>) => setRow((current) => ({ ...current, ...changes }));
+  const progress = effectiveProgress(row);
+  const isChild = Boolean(row.parentId);
+  const kind = isChild ? "subatividade" : "atividade";
 
-  function patch(id: string, changes: Partial<ActivityRow>) {
-    onChange(rows.map((row) => (row.id === id ? { ...row, ...changes } : row)));
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={isNew ? `Nova ${kind}${parentCode ? ` em ${parentCode}` : ""}` : `Editar ${kind}`}
+      description="Registre o que foi executado no dia: local, serviço, status, quantidades e evolução."
+      footer={
+        <>
+          <Button variant="outline" text="Cancelar" onClick={onClose} />
+          <Button text="Salvar" disabled={!row.name.trim()} onClick={() => onSave({ ...row, name: row.name.trim() })} />
+        </>
+      }
+    >
+      <div className={styles.stack}>
+        <Input
+          id="activity-name"
+          label={isChild ? "Subatividade / local" : "Atividade / local"}
+          placeholder={isChild ? "Ex.: PTZ 01" : "Ex.: UFV PEDRINÓPOLIS 2"}
+          required
+          value={row.name}
+          maxLength={255}
+          onChange={(event) => patch({ name: event.target.value })}
+        />
+        <Textarea
+          id="activity-description"
+          label="Descrição do serviço"
+          placeholder="Ex.: Substituição do cabo de rede da PTZ 01"
+          rows={2}
+          value={row.description ?? ""}
+          maxLength={5000}
+          onChange={(event) => patch({ description: event.target.value || null })}
+        />
+        <Select
+          id="activity-status"
+          label="Status"
+          placeholder={null}
+          options={ACTIVITY_STATUS_OPTIONS}
+          value={row.status}
+          onChange={(event) => patch({ status: event.target.value as DailyReportActivityStatus })}
+        />
+        {hasImplementation ? (
+          <Select
+            id="activity-planned"
+            label="Atividade planejada"
+            placeholder={null}
+            options={[{ value: "", label: "Sem vínculo" }, ...planned.map((item) => ({ value: item.id, label: item.stage ? `${item.stage.name} › ${item.name}` : item.name }))]}
+            value={row.activityId ?? ""}
+            onChange={(event) => patch({ activityId: event.target.value || null })}
+          />
+        ) : null}
+        <FilterDrawerGroup legend="Quantidades">
+          <Input id="activity-planned-qty" label="Orçada" inputMode="decimal" value={quantityText(row.plannedQuantity)} onChange={(event) => patch({ plannedQuantity: parseQuantity(event.target.value) })} />
+          <Input id="activity-executed-qty" label="Realizada" inputMode="decimal" value={quantityText(row.executedQuantity)} onChange={(event) => patch({ executedQuantity: parseQuantity(event.target.value) })} />
+          <Input id="activity-unit" label="Unidade" placeholder="un, m, pç" value={row.unit ?? ""} maxLength={20} onChange={(event) => patch({ unit: event.target.value || null })} />
+        </FilterDrawerGroup>
+        <FilterDrawerGroup legend={`Evolução: ${formatPercent(progress.value)}`}>
+          {progress.computed === null ? (
+            <Input
+              id="activity-progress"
+              label="Evolução (%)"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={100}
+              helperText="Sem quantidades: informe a evolução."
+              value={row.progressPercent === null ? "" : String(row.progressPercent)}
+              onChange={(event) => patch({ progressPercent: clampPercent(event.target.value), progressManual: false })}
+            />
+          ) : (
+            <>
+              <p className={styles.muted}>Calculada pelas quantidades ou pelo status: {formatPercent(progress.computed)}.</p>
+              {canAdjustProgress ? (
+                <CheckBoxInput
+                  id="activity-progress-manual"
+                  label="Ajustar evolução manualmente"
+                  checked={row.progressManual}
+                  onChange={(event) => patch({ progressManual: event.target.checked, progressPercent: event.target.checked ? progress.computed : null })}
+                />
+              ) : null}
+              {row.progressManual ? (
+                <Input
+                  id="activity-progress"
+                  label="Evolução ajustada (%)"
+                  type="number"
+                  min={0}
+                  max={100}
+                  disabled={!canAdjustProgress}
+                  value={row.progressPercent === null ? "" : String(row.progressPercent)}
+                  onChange={(event) => patch({ progressPercent: clampPercent(event.target.value) })}
+                />
+              ) : null}
+            </>
+          )}
+        </FilterDrawerGroup>
+        <Textarea id="activity-notes" label="Observações" rows={2} value={row.notes ?? ""} maxLength={5000} onChange={(event) => patch({ notes: event.target.value || null })} />
+      </div>
+    </Drawer>
+  );
+}
+
+/**
+ * Atividades executadas no padrão das listagens da MEGA: tabela hierárquica
+ * (1, 1.1, 1.2) e inclusão/edição em Drawer.
+ */
+export default function ActivitiesSection({ rows, planned, hasImplementation, editable, canAdjustProgress, onChange }: ActivitiesSectionProps) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editing, setEditing] = useState<{ row: ActivityRow; isNew: boolean } | null>(null);
+  const ordered = useMemo(() => orderedActivities(rows), [rows]);
+  const codeOf = (id: string | null) => ordered.find((item) => item.id === id)?.code ?? null;
+
+  function save(row: ActivityRow) {
+    onChange(rows.some((item) => item.id === row.id) ? rows.map((item) => (item.id === row.id ? row : item)) : [...rows, row]);
+    setEditing(null);
   }
 
   function remove(id: string) {
@@ -160,8 +286,7 @@ export default function ActivitiesSection({ rows, planned, editable, canAdjustPr
     const row = rows.find((item) => item.id === id);
     if (!row) return;
     const siblings = rows.filter((item) => item.parentId === row.parentId);
-    const index = siblings.findIndex((item) => item.id === id);
-    const target = siblings[index + direction];
+    const target = siblings[siblings.findIndex((item) => item.id === id) + direction];
     if (!target) return;
     const next = [...rows];
     const a = next.findIndex((item) => item.id === id);
@@ -182,168 +307,88 @@ export default function ActivitiesSection({ rows, planned, editable, canAdjustPr
         unit: item.execution.unit,
       })),
     ]);
-  }
-
-  if (!editable) {
-    return ordered.length ? (
-      <div className={styles.tableScroll}>
-        <table className={styles.readTable}>
-          <thead>
-            <tr>
-              <th>Atividade</th>
-              <th className={styles.center}>Status</th>
-              <th className={styles.center}>Orçada / Realizada</th>
-              <th className={styles.center}>Evolução</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ordered.map((row) => (
-              <tr key={row.id}>
-                <td style={{ paddingLeft: row.parentId ? "1.4rem" : undefined }}>
-                  <span className={styles.code}>{row.code}</span> {row.name.toLocaleUpperCase("pt-BR")}
-                  {row.description ? <span className={styles.description}>{row.description}</span> : null}
-                  {row.notes ? <span className={styles.description}>Obs.: {row.notes}</span> : null}
-                </td>
-                <td className={styles.center}>
-                  <StatusBadge label={ACTIVITY_STATUS_LABEL[row.status]} color={ACTIVITY_STATUS_COLOR[row.status]} />
-                </td>
-                <td className={styles.center}>
-                  {row.plannedQuantity === null && row.executedQuantity === null
-                    ? "—"
-                    : `${formatQuantity(row.plannedQuantity)} / ${formatQuantity(row.executedQuantity)}${row.unit ? ` ${row.unit}` : ""}`}
-                </td>
-                <td className={styles.center}>{formatPercent(effectiveProgress(row).value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ) : (
-      <p className={styles.muted}>Nenhuma atividade registrada.</p>
-    );
+    setPickerOpen(false);
   }
 
   return (
     <div className={styles.stack}>
-      {ordered.map((row) => {
-        const progress = effectiveProgress(row);
-        const isChild = Boolean(row.parentId);
-        return (
-          <div className={styles.itemCard} data-child={isChild} key={row.id}>
-            <div className={styles.itemHeader}>
-              <p className={styles.itemTitle}>
-                <span className={styles.code}>{row.code}</span> {row.name || (isChild ? "Nova subatividade" : "Nova atividade")}
-              </p>
-              <div className={styles.itemActions}>
-                <button type="button" className={styles.iconAction} aria-label="Mover para cima" onClick={() => move(row.id, -1)}>
-                  <ArrowUp size={16} />
-                </button>
-                <button type="button" className={styles.iconAction} aria-label="Mover para baixo" onClick={() => move(row.id, 1)}>
-                  <ArrowDown size={16} />
-                </button>
-                <button type="button" className={styles.iconAction} data-danger="true" aria-label="Remover atividade" onClick={() => remove(row.id)}>
-                  <Trash size={16} />
-                </button>
-              </div>
-            </div>
+      <DataTable<OrderedRow>
+        columns={[
+          {
+            key: "name",
+            header: "Atividade",
+            mobileRole: "title",
+            render: (row) => (
+              <span className={row.parentId ? styles.childActivity : undefined}>
+                <span className={styles.code}>{row.code}</span> {row.name}
+                {row.description ? <span className={styles.description}>{row.description}</span> : null}
+                {row.notes ? <span className={styles.description}>Obs.: {row.notes}</span> : null}
+              </span>
+            ),
+          },
+          { key: "status", header: "Status", mobileRole: "status", render: (row) => <StatusBadge label={ACTIVITY_STATUS_LABEL[row.status]} color={ACTIVITY_STATUS_COLOR[row.status]} /> },
+          {
+            key: "quantities",
+            header: "Orçada / Realizada",
+            align: "center",
+            render: (row) =>
+              row.plannedQuantity === null && row.executedQuantity === null
+                ? "—"
+                : `${formatQuantity(row.plannedQuantity)} / ${formatQuantity(row.executedQuantity)}${row.unit ? ` ${row.unit}` : ""}`,
+          },
+          {
+            key: "progress",
+            header: "Evolução",
+            align: "center",
+            render: (row) => {
+              const progress = effectiveProgress(row);
+              return progress.computed !== null && row.progressManual ? `${formatPercent(progress.value)} (ajustada)` : formatPercent(progress.value);
+            },
+          },
+        ]}
+        data={ordered}
+        getRowKey={(row) => row.id}
+        pagination={false}
+        emptyMessage="Nenhuma atividade registrada."
+        onRowClick={editable ? (row) => setEditing({ row, isNew: false }) : undefined}
+        actions={
+          editable
+            ? (row) => (
+                <>
+                  {!row.parentId ? <IconButton action="add" size="sm" label={`Adicionar subatividade em ${row.code}`} onClick={() => setEditing({ row: emptyActivity(row.id), isNew: true })} /> : null}
+                  <IconButton action="moveUp" size="sm" onClick={() => move(row.id, -1)} />
+                  <IconButton action="moveDown" size="sm" onClick={() => move(row.id, 1)} />
+                  <IconButton action="edit" size="sm" label="Editar atividade" onClick={() => setEditing({ row, isNew: false })} />
+                  <IconButton action="delete" size="sm" label="Remover atividade" onClick={() => remove(row.id)} />
+                </>
+              )
+            : undefined
+        }
+      />
 
-            <Input id={`activity-name-${row.id}`} label={isChild ? "Subatividade / local" : "Atividade / local"} placeholder="Ex.: UFV PEDRINÓPOLIS 2" required value={row.name} maxLength={255} onChange={(event) => patch(row.id, { name: event.target.value })} />
-            <Input id={`activity-description-${row.id}`} label="Descrição do serviço" placeholder="Ex.: Substituição do cabo de rede da PTZ 01" value={row.description ?? ""} maxLength={5000} onChange={(event) => patch(row.id, { description: event.target.value || null })} />
+      {editable ? (
+        <div className={styles.row}>
+          {hasImplementation ? <Button variant="outline" text="Selecionar atividade planejada" onClick={() => setPickerOpen(true)} /> : null}
+          <Button variant="outline" text="Nova atividade" onClick={() => setEditing({ row: emptyActivity(), isNew: true })} />
+        </div>
+      ) : null}
+      {editable && !hasImplementation ? (
+        <p className={styles.muted}>Para relacionar atividades do planejamento, vincule uma implantação na identificação do diário.</p>
+      ) : null}
 
-            <div className={styles.grid2}>
-              <Select
-                id={`activity-status-${row.id}`}
-                label="Status"
-                placeholder={null}
-                options={ACTIVITY_STATUS_OPTIONS}
-                value={row.status}
-                onChange={(event) => patch(row.id, { status: event.target.value as DailyReportActivityStatus })}
-              />
-              <Select
-                id={`activity-planned-${row.id}`}
-                label="Atividade planejada (opcional)"
-                placeholder={null}
-                options={[{ value: "", label: "Sem vínculo" }, ...plannedOptions]}
-                value={row.activityId ?? ""}
-                onChange={(event) => patch(row.id, { activityId: event.target.value || null })}
-              />
-            </div>
-
-            <div className={styles.quantities}>
-              <Input id={`activity-planned-qty-${row.id}`} label="Orçada" type="text" inputMode="decimal" value={row.plannedQuantity === null ? "" : String(row.plannedQuantity).replace(".", ",")} onChange={(event) => patch(row.id, { plannedQuantity: parseQuantity(event.target.value) })} />
-              <Input id={`activity-executed-qty-${row.id}`} label="Realizada" type="text" inputMode="decimal" value={row.executedQuantity === null ? "" : String(row.executedQuantity).replace(".", ",")} onChange={(event) => patch(row.id, { executedQuantity: parseQuantity(event.target.value) })} />
-              <Input id={`activity-unit-${row.id}`} label="Unidade" placeholder="un, m" value={row.unit ?? ""} maxLength={20} onChange={(event) => patch(row.id, { unit: event.target.value || null })} />
-            </div>
-
-            <div className={styles.progress}>
-              <div className={styles.row} style={{ justifyContent: "space-between" }}>
-                <span>
-                  Evolução: <strong>{formatPercent(progress.value)}</strong>
-                </span>
-                <span className={styles.muted}>
-                  {progress.computed === null ? "Informe a evolução" : row.progressManual ? `Ajuste manual (calculado: ${formatPercent(progress.computed)})` : "Calculada automaticamente"}
-                </span>
-              </div>
-              <div className={styles.progressBar} aria-hidden="true">
-                <span style={{ width: `${progress.value}%` }} />
-              </div>
-              {progress.computed === null ? (
-                <Input
-                  id={`activity-progress-${row.id}`}
-                  label="Evolução (%)"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={100}
-                  value={row.progressPercent === null ? "" : String(row.progressPercent)}
-                  onChange={(event) => patch(row.id, { progressPercent: event.target.value === "" ? null : Math.min(100, Math.max(0, Number(event.target.value))), progressManual: false })}
-                />
-              ) : canAdjustProgress ? (
-                <div className={styles.grid2}>
-                  <label className={styles.toggle}>
-                    <input
-                      type="checkbox"
-                      checked={row.progressManual}
-                      onChange={(event) => patch(row.id, { progressManual: event.target.checked, progressPercent: event.target.checked ? progress.computed : null })}
-                    />
-                    Ajustar evolução manualmente
-                  </label>
-                  {row.progressManual ? (
-                    <Input
-                      id={`activity-progress-${row.id}`}
-                      label="Evolução ajustada (%)"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={row.progressPercent === null ? "" : String(row.progressPercent)}
-                      onChange={(event) => patch(row.id, { progressPercent: event.target.value === "" ? null : Math.min(100, Math.max(0, Number(event.target.value))) })}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            <Textarea id={`activity-notes-${row.id}`} label="Observações" rows={2} value={row.notes ?? ""} maxLength={5000} onChange={(event) => patch(row.id, { notes: event.target.value || null })} />
-
-            {!isChild ? (
-              <button type="button" className={styles.dashedButton} onClick={() => onChange([...rows, emptyActivity(row.id)])}>
-                <TreeStructure size={18} /> Adicionar subatividade em {row.code}
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
-
-      <div className={styles.addButtons}>
-        <button type="button" className={styles.dashedButton} onClick={() => setPickerOpen(true)}>
-          <ListChecks size={18} /> Selecionar atividade planejada
-        </button>
-        <button type="button" className={styles.dashedButton} onClick={() => onChange([...rows, emptyActivity()])}>
-          <Plus size={18} /> Nova atividade
-        </button>
-      </div>
-
-      <PlannedPicker open={pickerOpen} planned={planned} onClose={() => setPickerOpen(false)} onPick={addPlanned} />
+      {pickerOpen ? <PlannedPicker planned={planned} onClose={() => setPickerOpen(false)} onPick={addPlanned} /> : null}
+      {editing ? (
+        <ActivityDrawer
+          initial={editing.row}
+          isNew={editing.isNew}
+          parentCode={codeOf(editing.row.parentId)}
+          planned={planned}
+          hasImplementation={hasImplementation}
+          canAdjustProgress={canAdjustProgress}
+          onClose={() => setEditing(null)}
+          onSave={save}
+        />
+      ) : null}
     </div>
   );
 }

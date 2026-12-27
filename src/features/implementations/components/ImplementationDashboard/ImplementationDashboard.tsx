@@ -7,6 +7,7 @@ import { CaretRight } from "@phosphor-icons/react";
 
 import { formatPeriod, type ActiveFilter } from "@/components/ui/ActiveFilterTags/ActiveFilterTags";
 import Card from "@/components/ui/Card/Card";
+import MetricCards from "@/components/ui/MetricCards/MetricCards";
 import DatePicker from "@/components/ui/DatePicker/DatePicker";
 import FilterBar from "@/components/ui/FilterDrawer/FilterBar";
 import FilterDrawer, { FilterDrawerGroup } from "@/components/ui/FilterDrawer/FilterDrawer";
@@ -166,14 +167,7 @@ export default function ImplementationDashboard() {
         </FilterDrawerGroup>
       </FilterDrawer>
 
-      <div className={styles.metrics} aria-label="Indicadores das implantações filtradas">
-        {metrics.map((metric) => (
-          <div key={metric.label} className={`${styles.metric} ${styles[metric.tone]}`}>
-            <span className={styles.metricLabel}>{metric.label}</span>
-            <strong className={styles.metricValue}>{metric.value}</strong>
-          </div>
-        ))}
-      </div>
+      <MetricCards label="Indicadores das implantações filtradas" items={[...metrics]} />
 
       <Card
         title="Implantações que precisam de atenção"

@@ -5,15 +5,22 @@
   gap: var(--spacing-3);
 }
 
+/* Sem overflow: hidden: os menus de ações abrem para fora do card. */
 .item {
   min-width: 0;
-  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  transition: box-shadow 160ms ease;
+}
+
+.item:hover,
+.itemExpanded {
+  box-shadow: var(--shadow-sm);
 }
 
 .header {
+  cursor: pointer;
   display: flex;
   align-items: stretch;
   gap: var(--spacing-2);
@@ -70,6 +77,7 @@
   min-width: 0;
   padding: var(--spacing-4);
   border-top: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--color-background-secondary);
 }
 
@@ -94,6 +102,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .item,
   .caret {
     transition: none;
   }

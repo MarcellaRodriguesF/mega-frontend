@@ -14,7 +14,7 @@ interface UnitsMapProps {
   height?: number | string;
 }
 
-const GoogleMap = dynamic(() => import("./GoogleMap"), {
+const BaseMap = dynamic(() => import("./BaseMap"), {
   ssr: false,
   loading: () => <div className={styles.loading}>Carregando mapa...</div>,
 });
@@ -66,7 +66,7 @@ export default function UnitsMap({
   }
 
   return (
-    <GoogleMap
+    <BaseMap
       locations={mapLocations}
       initialCenter={initialCenter}
       initialZoom={14}

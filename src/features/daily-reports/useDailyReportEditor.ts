@@ -31,6 +31,9 @@ const RETRY_MS = 15000;
 
 export function detailToContent(detail: DailyReportDetail): DraftContent {
   return {
+    companyId: detail.company?.id ?? null,
+    implementationId: detail.implementation?.id ?? null,
+    workName: detail.workName,
     morningConditionId: detail.weather.morning?.conditionId ?? null,
     afternoonConditionId: detail.weather.afternoon?.conditionId ?? null,
     weatherNotes: detail.weather.notes,

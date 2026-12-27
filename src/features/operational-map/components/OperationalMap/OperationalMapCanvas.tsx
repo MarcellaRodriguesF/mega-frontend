@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { getGoogleMapsMapId, loadGoogleMaps } from "@/services/google-maps/google-maps-loader";
+import { createMap, maplibregl, type MapLibreMap } from "@/services/maps/create-map";
+import { BRAZIL_CENTER, BRAZIL_ZOOM } from "@/services/maps/map-style";
 import { clusterPoints, hasAlerts, type LocationGroup } from "./map-model";
 import { ACTIVITY_ICON, IMPLEMENTATION_ICON, UNIT_ICON } from "./map-icons";
 import styles from "./OperationalMap.module.css";
 
-const BRAZIL_CENTER = { lat: -14.235, lng: -51.9253 };
 const CLUSTER_RADIUS_PX = 46;
 /** A partir deste zoom um agrupamento abre a lista em vez de aproximar. */
 const CLUSTER_LIST_ZOOM = 16;
+/** Deslocamento do ponteiro acima do qual o clique é tratado como arraste do mapa. */
+const DRAG_TOLERANCE_PX = 5;
 
 export interface FocusRequest {
   key: string;
@@ -26,10 +28,6 @@ interface OperationalMapCanvasProps {
   onSelectLocation: (key: string) => void;
   onSelectCluster: (keys: string[]) => void;
   onMapError: (message: string) => void;
-}
-
-interface MarkerOverlay extends google.maps.OverlayView {
-  update(groups: LocationGroup[], selectedKey: string | null): void;
 }
 
 function plural(count: number, one: string, many: string) {
@@ -113,106 +111,121 @@ function clusterMarker(members: LocationGroup[]) {
   return button;
 }
 
+interface PlacedElement {
+  element: HTMLElement;
+  lngLat: [number, number];
+}
+
 /**
- * Camada HTML própria (OverlayView): funciona com ou sem Map ID, permite
- * marcadores acessíveis (botões) e agrupamento recalculado a cada zoom.
+ * Camada HTML própria sobre o MapLibre: marcadores acessíveis (botões) e
+ * agrupamento por distância em pixels. Durante o movimento só reposiciona;
+ * ao fim do movimento (ou quando os dados mudam) recalcula os agrupamentos.
  */
-function createMarkerOverlay(
-  map: google.maps.Map,
-  handlers: { onLocation: (key: string) => void; onCluster: (members: LocationGroup[]) => void },
-): MarkerOverlay {
-  class Overlay extends google.maps.OverlayView implements MarkerOverlay {
-    private readonly container = document.createElement("div");
-    private groups: LocationGroup[] = [];
-    private selectedKey: string | null = null;
+class MarkerLayer {
+  private readonly container = document.createElement("div");
+  private groups: LocationGroup[] = [];
+  private selectedKey: string | null = null;
+  private placed: PlacedElement[] = [];
+  private frame = 0;
+  private pointerStart: { x: number; y: number } | null = null;
 
-    onAdd() {
-      this.container.className = styles.overlay;
-      google.maps.OverlayView.preventMapHitsAndGesturesFrom(this.container);
-      this.getPanes()?.overlayMouseTarget.appendChild(this.container);
-    }
-
-    onRemove() {
-      this.container.remove();
-    }
-
-    update(groups: LocationGroup[], selectedKey: string | null) {
-      this.groups = groups;
-      this.selectedKey = selectedKey;
-      this.draw();
-    }
-
-    draw() {
-      const projection = this.getProjection();
-      if (!projection) return;
-      const points = this.groups.flatMap((group) => {
-        const pixel = projection.fromLatLngToDivPixel(new google.maps.LatLng(group.latitude, group.longitude));
-        return pixel ? [{ x: pixel.x, y: pixel.y, group }] : [];
-      });
-      const elements = clusterPoints(points, CLUSTER_RADIUS_PX).map((cluster) => {
-        const single = cluster.members.length === 1;
-        const element = single
-          ? locationMarker(cluster.members[0].group, cluster.members[0].group.key === this.selectedKey)
-          : clusterMarker(cluster.members.map((member) => member.group));
-        element.style.left = `${single ? cluster.members[0].x : cluster.x}px`;
-        element.style.top = `${single ? cluster.members[0].y : cluster.y}px`;
-        element.addEventListener("click", (event) => {
-          event.stopPropagation();
-          if (single) handlers.onLocation(cluster.members[0].group.key);
-          else handlers.onCluster(cluster.members.map((member) => member.group));
-        });
-        return element;
-      });
-      // Preserva o foco do teclado ao redesenhar (zoom/seleção).
-      const focusedLabel =
-        document.activeElement instanceof HTMLElement && this.container.contains(document.activeElement)
-          ? document.activeElement.getAttribute("aria-label")
-          : null;
-      this.container.replaceChildren(...elements);
-      if (focusedLabel) {
-        elements.find((element) => element.getAttribute("aria-label") === focusedLabel)?.focus({ preventScroll: true });
-      }
-    }
+  constructor(
+    private readonly map: MapLibreMap,
+    private readonly handlers: { onLocation: (key: string) => void; onCluster: (members: LocationGroup[]) => void },
+  ) {
+    this.container.className = styles.overlay;
+    // Dentro do contêiner do canvas: arrastar e rolar sobre um marcador continua movendo o mapa.
+    map.getCanvasContainer().appendChild(this.container);
+    map.on("move", this.schedulePosition);
+    map.on("moveend", this.rebuild);
+    map.on("resize", this.rebuild);
   }
-  const overlay = new Overlay();
-  overlay.setMap(map);
-  return overlay;
+
+  destroy() {
+    cancelAnimationFrame(this.frame);
+    this.map.off("move", this.schedulePosition);
+    this.map.off("moveend", this.rebuild);
+    this.map.off("resize", this.rebuild);
+    this.container.remove();
+  }
+
+  update(groups: LocationGroup[], selectedKey: string | null) {
+    this.groups = groups;
+    this.selectedKey = selectedKey;
+    this.rebuild();
+  }
+
+  private readonly schedulePosition = () => {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(this.position);
+  };
+
+  private readonly position = () => {
+    for (const item of this.placed) {
+      const point = this.map.project(item.lngLat);
+      item.element.style.left = `${point.x}px`;
+      item.element.style.top = `${point.y}px`;
+    }
+  };
+
+  private readonly rebuild = () => {
+    const points = this.groups.map((group) => {
+      const point = this.map.project([group.longitude, group.latitude]);
+      return { x: point.x, y: point.y, group };
+    });
+    this.placed = clusterPoints(points, CLUSTER_RADIUS_PX).map((cluster) => {
+      const single = cluster.members.length === 1;
+      const members = cluster.members.map((member) => member.group);
+      const element = single
+        ? locationMarker(members[0], members[0].key === this.selectedKey)
+        : clusterMarker(members);
+      const lngLat: [number, number] = single
+        ? [members[0].longitude, members[0].latitude]
+        : (() => {
+            const center = this.map.unproject([cluster.x, cluster.y]);
+            return [center.lng, center.lat] as [number, number];
+          })();
+      element.addEventListener("pointerdown", (event) => {
+        this.pointerStart = { x: event.clientX, y: event.clientY };
+      });
+      element.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const start = this.pointerStart;
+        this.pointerStart = null;
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_TOLERANCE_PX) return;
+        if (single) this.handlers.onLocation(members[0].key);
+        else this.handlers.onCluster(members);
+      });
+      return { element, lngLat };
+    });
+
+    // Preserva o foco do teclado ao redesenhar (zoom/seleção).
+    const focusedLabel =
+      document.activeElement instanceof HTMLElement && this.container.contains(document.activeElement)
+        ? document.activeElement.getAttribute("aria-label")
+        : null;
+    this.container.replaceChildren(...this.placed.map((item) => item.element));
+    this.position();
+    if (focusedLabel) {
+      this.placed
+        .find((item) => item.element.getAttribute("aria-label") === focusedLabel)
+        ?.element.focus({ preventScroll: true });
+    }
+  };
 }
 
-let lastGoogleMapsError: string | null = null;
-
-/** Causas documentadas em developers.google.com/maps/documentation/javascript/error-messages. */
-const GOOGLE_MAPS_ERRORS: Record<string, string> = {
-  BillingNotEnabledMapError:
-    "O faturamento não está habilitado no projeto do Google Cloud desta chave (BillingNotEnabledMapError). O mapa fica em modo restrito até que o faturamento seja ativado.",
-  ApiNotActivatedMapError: "A Maps JavaScript API não está ativada no projeto do Google Cloud desta chave (ApiNotActivatedMapError).",
-  RefererNotAllowedMapError: "Este endereço não está autorizado nas restrições da chave do Google Maps (RefererNotAllowedMapError).",
-  InvalidKeyMapError: "A chave do Google Maps é inválida (InvalidKeyMapError).",
-  ExpiredKeyMapError: "A chave do Google Maps expirou (ExpiredKeyMapError).",
-  MissingKeyMapError: "A chave do Google Maps não foi informada (MissingKeyMapError).",
-};
-
-export function describeGoogleMapsError(message: unknown): string | null {
-  if (typeof message !== "string") return null;
-  const match = message.match(/Google Maps JavaScript API error: (\w+)/);
-  if (!match) return null;
-  return GOOGLE_MAPS_ERRORS[match[1]] ?? `O Google Maps recusou o carregamento (${match[1]}).`;
-}
-
-function fitTo(map: google.maps.Map, groups: LocationGroup[]) {
+function fitTo(map: MapLibreMap, groups: LocationGroup[]) {
   if (groups.length === 0) {
-    map.setCenter(BRAZIL_CENTER);
-    map.setZoom(4);
+    map.easeTo({ center: BRAZIL_CENTER, zoom: BRAZIL_ZOOM });
     return;
   }
   if (groups.length === 1) {
-    map.setCenter({ lat: groups[0].latitude, lng: groups[0].longitude });
-    map.setZoom(14);
+    map.easeTo({ center: [groups[0].longitude, groups[0].latitude], zoom: 14 });
     return;
   }
-  const bounds = new google.maps.LatLngBounds();
-  groups.forEach((group) => bounds.extend({ lat: group.latitude, lng: group.longitude }));
-  map.fitBounds(bounds, 64);
+  const bounds = new maplibregl.LngLatBounds();
+  groups.forEach((group) => bounds.extend([group.longitude, group.latitude]));
+  map.fitBounds(bounds, { padding: 64, maxZoom: 15 });
 }
 
 export default function OperationalMapCanvas({
@@ -225,8 +238,8 @@ export default function OperationalMapCanvas({
   onMapError,
 }: OperationalMapCanvasProps) {
   const elementRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<google.maps.Map | null>(null);
-  const overlayRef = useRef<MarkerOverlay | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const layerRef = useRef<MarkerLayer | null>(null);
   const groupsRef = useRef(groups);
   const handlersRef = useRef({ onSelectLocation, onSelectCluster, onMapError });
   const [ready, setReady] = useState(false);
@@ -238,83 +251,37 @@ export default function OperationalMapCanvas({
 
   // Inicialização única do mapa.
   useEffect(() => {
-    let cancelled = false;
     const element = elementRef.current;
-
-    // Erros de conta do Google (ex.: BillingNotEnabledMapError) não geram
-    // evento: a API só os publica no console, com o código documentado.
-    // Repassamos ao console original e mostramos a causa na tela.
-    const originalConsoleError = console.error;
-    console.error = (...args: unknown[]) => {
-      originalConsoleError(...args);
-      const description = describeGoogleMapsError(args[0]);
-      if (description) {
-        lastGoogleMapsError = description;
-        handlersRef.current.onMapError(description);
-      }
-    };
-    // A API registra o erro uma vez por página; ao reabrir a aba, reexibe.
-    if (lastGoogleMapsError) handlersRef.current.onMapError(lastGoogleMapsError);
-
-    // Falhas de autenticação/configuração da chave (inclui restrição de referrer).
-    const previousAuthFailure = (window as { gm_authFailure?: () => void }).gm_authFailure;
-    (window as { gm_authFailure?: () => void }).gm_authFailure = () => {
-      handlersRef.current.onMapError("A chave do Google Maps foi recusada (autenticação ou restrição de domínio).");
-    };
-
-    loadGoogleMaps()
-      .then(({ maps }) => {
-        if (cancelled || !element) return;
-        const map = new maps.Map(element, {
-          center: BRAZIL_CENTER,
-          zoom: 4,
-          mapId: getGoogleMapsMapId() || undefined,
-          clickableIcons: false,
-          gestureHandling: "cooperative",
-          streetViewControl: false,
-          mapTypeControl: true,
-          mapTypeControlOptions: {
-            style: google.maps.MapTypeControlStyle.DROPDOWN_MENU,
-            position: google.maps.ControlPosition.TOP_LEFT,
-          },
-          // Tela cheia própria (do quadro inteiro): a do Google levaria só o
-          // canvas e esconderia painel, legenda e controles.
-          fullscreenControl: false,
-          zoomControl: true,
-          zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_BOTTOM },
-        });
-        mapRef.current = map;
-        overlayRef.current = createMarkerOverlay(map, {
-          onLocation: (key) => handlersRef.current.onSelectLocation(key),
-          onCluster: (members) => {
-            const zoom = map.getZoom() ?? 0;
-            if (zoom >= CLUSTER_LIST_ZOOM) {
-              handlersRef.current.onSelectCluster(members.map((member) => member.key));
-              return;
-            }
-            fitTo(map, members);
-          },
-        });
-        setReady(true);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          handlersRef.current.onMapError(error instanceof Error ? error.message : "Não foi possível carregar o Google Maps.");
+    if (!element) return;
+    const map = createMap({
+      container: element,
+      cooperativeGestures: true,
+      onSourceError: (message) => handlersRef.current.onMapError(message),
+    });
+    mapRef.current = map;
+    layerRef.current = new MarkerLayer(map, {
+      onLocation: (key) => handlersRef.current.onSelectLocation(key),
+      onCluster: (members) => {
+        if (map.getZoom() >= CLUSTER_LIST_ZOOM) {
+          handlersRef.current.onSelectCluster(members.map((member) => member.key));
+          return;
         }
-      });
+        fitTo(map, members);
+      },
+    });
+    // Os marcadores não dependem do estilo: aparecem mesmo se a fonte de mapas falhar.
+    setReady(true);
 
     return () => {
-      cancelled = true;
-      console.error = originalConsoleError;
-      overlayRef.current?.setMap(null);
-      overlayRef.current = null;
+      layerRef.current?.destroy();
+      layerRef.current = null;
+      map.remove();
       mapRef.current = null;
-      (window as { gm_authFailure?: () => void }).gm_authFailure = previousAuthFailure;
     };
   }, []);
 
   useEffect(() => {
-    overlayRef.current?.update(groups, selectedKey);
+    layerRef.current?.update(groups, selectedKey);
   }, [groups, selectedKey, ready]);
 
   useEffect(() => {
@@ -326,9 +293,13 @@ export default function OperationalMapCanvas({
     if (!ready || !map || !focusRequest) return;
     const group = groupsRef.current.find((item) => item.key === focusRequest.key);
     if (!group) return;
-    map.panTo({ lat: group.latitude, lng: group.longitude });
-    if ((map.getZoom() ?? 0) < 12) map.setZoom(12);
+    map.easeTo({ center: [group.longitude, group.latitude], zoom: Math.max(map.getZoom(), 12) });
   }, [focusRequest, ready]);
 
-  return <div ref={elementRef} className={styles.canvas} role="region" aria-label="Mapa operacional" />;
+  // O MapLibre aplica position: relative ao contêiner; o posicionamento absoluto fica no invólucro.
+  return (
+    <div className={styles.canvas}>
+      <div ref={elementRef} className={styles.canvasMap} role="region" aria-label="Mapa operacional" />
+    </div>
+  );
 }

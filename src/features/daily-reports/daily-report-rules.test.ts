@@ -14,7 +14,7 @@ test("evolução espelha a regra do backend", () => {
 });
 
 test("só linhas completas vão para o servidor (as incompletas ficam no aparelho)", () => {
-  const base = { morningConditionId: null, afternoonConditionId: null, weatherNotes: null, notes: null };
+  const base = { companyId: null, implementationId: null, workName: null, morningConditionId: null, afternoonConditionId: null, weatherNotes: null, notes: null };
   const activity = (id: string, name: string, parentId: string | null = null) => ({
     id, parentId, activityId: null, name, description: null, status: "IN_PROGRESS" as const,
     plannedQuantity: null, executedQuantity: null, unit: null, progressPercent: null, progressManual: false, notes: null,

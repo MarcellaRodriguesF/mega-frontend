@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import Button from "@/components/ui/Button/Button";
 
 import UnitList from "@/features/units/components/UnitList/UnitList";
@@ -109,6 +110,7 @@ export default function PlantsPage() {
     <PageContainer>
       <PageHeader
         title="Unidades"
+        help={<ContextHelp context="units" />}
         description="Gerencie as unidades vinculadas às empresas."
         action={<Button text="Nova unidade" onClick={handleOpenCreateDrawer} />}
       />

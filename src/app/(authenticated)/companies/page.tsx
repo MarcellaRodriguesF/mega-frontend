@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Button from "@/components/ui/Button/Button";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 
 import CompanyDrawer from "@/features/companies/components/CompanyDrawer/CompanyDrawer";
 import CompanyList from "@/features/companies/components/CompanyList/CompanyList";
@@ -90,6 +91,7 @@ export default function CompaniesPage() {
     <PageContainer>
       <PageHeader
         title="Empresas"
+        help={<ContextHelp context="companies" />}
         description="Gerencie as empresas e seus relacionamentos comerciais."
         action={<Button text="Nova empresa" onClick={handleOpenCreateDrawer} />}
       />

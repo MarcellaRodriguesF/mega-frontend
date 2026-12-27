@@ -29,6 +29,7 @@ const MODULE_LABELS: Record<string, string> = {
   TECHNICIANS: "Técnicos",
   OCCURRENCES: "Ocorrências",
   REPORTS: "Relatórios",
+  HELP: "Central de Ajuda",
   SETTINGS: "Configurações",
   USERS: "Usuários",
   ACCESS_PROFILES: "Perfis de acesso",

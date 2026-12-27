@@ -2,6 +2,8 @@ import { CompanyAddressType } from "@/constants/enums/companies/company-address-
 import { CompanyRelationshipStage } from "@/constants/enums/companies/company-relationship-stage.enum";
 import { z } from "zod";
 
+import { hasCnpjShape, isValidCnpj, unformatCnpj } from "@/utils/format-cnpj";
+
 const optionalText = (maxLength: number) =>
   z
     .string()
@@ -78,7 +80,13 @@ export const companyFormSchema = z.object({
     .min(1, "O nome fantasia é obrigatório.")
     .max(255, "O nome fantasia deve ter no máximo 255 caracteres."),
 
-  cnpj: optionalDocument(14, "O CNPJ deve conter 14 números."),
+  // Numérico ou alfanumérico, com ou sem máscara. Os dígitos verificadores são
+  // conferidos em createCompanyFormSchema (o CNPJ já salvo pode ser mantido).
+  cnpj: z
+    .string()
+    .transform((value) => unformatCnpj(value))
+    .refine((value) => value === "" || hasCnpjShape(value), "O CNPJ deve ter 14 caracteres (12 letras ou números e 2 dígitos).")
+    .transform((value) => value || null),
 
   relationshipStage: z
     .nativeEnum(CompanyRelationshipStage)
@@ -91,6 +99,19 @@ export const companyFormSchema = z.object({
 
   address: addressSchema,
 });
+
+/**
+ * Valida os dígitos verificadores do CNPJ, exceto quando é o mesmo CNPJ já
+ * gravado (cadastros antigos não ficam bloqueados na edição).
+ */
+export function createCompanyFormSchema(initialCnpj?: string | null) {
+  const saved = unformatCnpj(initialCnpj);
+  return companyFormSchema.superRefine((data, context) => {
+    if (data.cnpj && data.cnpj !== saved && !isValidCnpj(data.cnpj)) {
+      context.addIssue({ code: "custom", path: ["cnpj"], message: "CNPJ inválido. Confira os dígitos verificadores." });
+    }
+  });
+}
 
 export type CompanyAddressFormInput = z.input<typeof addressSchema>;
 export type CompanyAddressFormData = z.output<typeof addressSchema>;

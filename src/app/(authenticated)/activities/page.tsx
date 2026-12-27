@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button/Button";
 import FilterCards, { type FilterCardTone } from "@/components/ui/FilterCards/FilterCards";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import PageState from "@/components/ui/PageState/PageState";
 import Tabs from "@/components/ui/Tabs/Tabs";
 import { useAuth } from "@/contexts/AuthContext";
@@ -183,6 +184,7 @@ function ActivitiesCentral() {
     <PageContainer>
       <PageHeader
         title="Central de Atividades"
+        help={<ContextHelp context="activities" />}
         description="Atividades de todas as implantações e independentes, com prazos, responsáveis e bloqueios."
         action={
           <div style={{ display: "flex", gap: ".5rem" }}>

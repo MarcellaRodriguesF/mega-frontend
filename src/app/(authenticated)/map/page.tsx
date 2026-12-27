@@ -2,6 +2,7 @@
 
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import PageState from "@/components/ui/PageState/PageState";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,6 +31,7 @@ export default function OperationalMapPage() {
     <PageContainer>
       <PageHeader
         title="Mapa operacional"
+        help={<ContextHelp context="map" />}
         description="Unidades, implantações abertas e atividades pendentes, posicionadas pela unidade vinculada."
       />
       <OperationalMap />

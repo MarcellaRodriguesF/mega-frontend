@@ -8,6 +8,8 @@ import {
   DotsThreeIcon,
   DownloadSimpleIcon,
   UploadSimpleIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
 } from "@phosphor-icons/react";
 
 import styles from "./IconButton.module.css";
@@ -20,7 +22,9 @@ export type IconButtonAction =
   | "close"
   | "download"
   | "import"
-  | "more";
+  | "more"
+  | "moveUp"
+  | "moveDown";
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   action: IconButtonAction;
@@ -67,6 +71,16 @@ const actionConfig = {
   more: {
     icon: DotsThreeIcon,
     label: "Mais opções",
+    variant: "default",
+  },
+  moveUp: {
+    icon: ArrowUpIcon,
+    label: "Mover para cima",
+    variant: "default",
+  },
+  moveDown: {
+    icon: ArrowDownIcon,
+    label: "Mover para baixo",
     variant: "default",
   },
 } as const;

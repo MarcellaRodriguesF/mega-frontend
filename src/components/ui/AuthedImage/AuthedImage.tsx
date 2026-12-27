@@ -3,16 +3,24 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { dailyReportsApi } from "@/services/api/daily-reports/daily-reports.api";
+interface AuthedImageProps {
+  /** Chave de cache (TanStack Query) que identifica a imagem. */
+  cacheKey: readonly unknown[];
+  /** Baixa a imagem com a sessão (renovação automática do token). */
+  load: () => Promise<{ blob: Blob }>;
+  alt: string;
+  className?: string;
+}
 
 /**
- * Foto protegida: baixada com a sessão (renovação automática do token) e
- * exibida por URL local. O cache do TanStack evita baixar de novo a mesma foto.
+ * Imagem protegida por sessão: baixada pela API e exibida por URL local.
+ * O cache evita baixar de novo a mesma imagem. Usada nas fotos do Diário de
+ * Obra e nas capturas da Central de Ajuda.
  */
-export default function AuthedImage({ reportId, photoId, alt, className }: { reportId: string; photoId: string; alt: string; className?: string }) {
+export default function AuthedImage({ cacheKey, load, alt, className }: AuthedImageProps) {
   const query = useQuery({
-    queryKey: ["daily-report-photo", reportId, photoId],
-    queryFn: async () => (await dailyReportsApi.photoBlob(reportId, photoId)).blob,
+    queryKey: ["authed-image", ...cacheKey],
+    queryFn: async () => (await load()).blob,
     staleTime: Infinity,
     gcTime: 10 * 60 * 1000,
   });

@@ -109,7 +109,9 @@ export default function Input({
           value={formattedValue}
           defaultValue={formattedDefaultValue}
           onChange={handleChange}
-          inputMode={isPhone || isCnpj ? "numeric" : props.inputMode}
+          // CNPJ pode ser alfanumérico (a partir de jul/2026): teclado de texto em maiúsculas.
+          inputMode={isPhone ? "numeric" : props.inputMode}
+          autoCapitalize={isCnpj ? "characters" : props.autoCapitalize}
           maxLength={isPhone ? 15 : isCnpj ? 18 : props.maxLength}
           aria-invalid={Boolean(error)}
           aria-describedby={

@@ -1,20 +1,115 @@
-.foundationCard {
-  display: grid;
-  gap: 20px;
+.stack {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--section-gap);
 }
 
-.foundationTitle {
-  margin-top: 16px;
-  color: var(--color-text);
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+.stack[aria-busy="true"] {
+  opacity: 0.7;
+  transition: opacity 160ms ease;
 }
 
-.foundationDescription {
-  max-width: 600px;
-  margin-top: 8px;
+.viewTabs {
+  margin: 0;
+}
+
+.periodNote,
+.muted {
+  margin: 0;
   color: var(--color-text-secondary);
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: var(--font-size-sm);
+}
+
+.attention {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attention li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.attentionRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-2);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.attentionRow:hover,
+.attentionRow:focus-visible {
+  background: var(--color-muted-surface);
+  outline: none;
+}
+
+.attentionText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attentionText strong {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.attentionText small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.chevron {
+  color: var(--color-text-secondary);
+}
+
+.nameCell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nameCell strong {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.nameCell small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.progressCell {
+  display: flex;
+  min-width: 110px;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.progressCell progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--color-primary);
+}
+
+.progressCell small {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack[aria-busy="true"] {
+    transition: none;
+  }
 }

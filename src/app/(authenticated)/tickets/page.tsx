@@ -21,6 +21,7 @@ import {
 import { monthRange } from "@/components/ui/DatePicker/date-utils";
 import Input from "@/components/ui/Input/Input";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import PageState from "@/components/ui/PageState/PageState";
 import Select from "@/components/ui/Select/Select";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
@@ -486,6 +487,7 @@ export default function TicketsPage() {
     <PageContainer>
       <PageHeader
         title="Chamados"
+        help={<ContextHelp context="tickets" />}
         description="Registre ocorrências, acompanhe o andamento e consulte o histórico."
         action={
           <div className={styles.actions}>

@@ -7,6 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Button from "@/components/ui/Button/Button";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import PageState from "@/components/ui/PageState/PageState";
 import Tabs from "@/components/ui/Tabs/Tabs";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,7 +58,14 @@ function ImplementationsView() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<ImplementationListFilters>(EMPTY_IMPLEMENTATION_FILTERS);
+  // ?deadline= abre a lista já filtrada (links do Dashboard e dos Relatórios).
+  const [filters, setFilters] = useState<ImplementationListFilters>(() => {
+    const deadline = searchParams.get("deadline");
+    const valid = ["OVERDUE", "ON_TIME", "NO_FORECAST", "COMPLETED"].includes(deadline ?? "");
+    return valid
+      ? { ...EMPTY_IMPLEMENTATION_FILTERS, deadline: deadline as ImplementationListFilters["deadline"] }
+      : EMPTY_IMPLEMENTATION_FILTERS;
+  });
   const { companyId, unitId, status, responsibleId, deadline } = filters;
   const canAccess = hasPermission(PERMISSIONS.IMPLEMENTATIONS);
 
@@ -137,6 +145,7 @@ function ImplementationsView() {
     <PageContainer>
       <PageHeader
         title="Implantações"
+        help={<ContextHelp context="implementations" />}
         description="Processos de implantação. Template, cliente e unidade são opcionais."
         action={
           hasPermission(PERMISSIONS.IMPLEMENTATIONS_CREATE) ? (

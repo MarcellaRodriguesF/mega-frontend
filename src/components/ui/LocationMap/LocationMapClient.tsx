@@ -1,6 +1,6 @@
 "use client";
 
-import GoogleMap from "./GoogleMap";
+import BaseMap from "./BaseMap";
 
 interface LocationMapClientProps {
   latitude: number;
@@ -11,7 +11,7 @@ interface LocationMapClientProps {
 
 export default function LocationMapClient({ latitude, longitude, name, location }: LocationMapClientProps) {
   return (
-    <GoogleMap
+    <BaseMap
       locations={[{ id: name, name, address: location ?? undefined, latitude, longitude }]}
       initialCenter={{ lat: latitude, lng: longitude }}
       initialZoom={14}

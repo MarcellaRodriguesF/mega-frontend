@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { DotsThreeVertical, Plus } from "@phosphor-icons/react";
+import { ArrowSquareOut, ClipboardText, DotsThreeVertical, Plus } from "@phosphor-icons/react";
 
 import AccordionList from "@/components/ui/AccordionList/AccordionList";
 import DataTable from "@/components/ui/DataTable/DataTable";
@@ -22,6 +22,7 @@ import {
   ImplementationWorkStatusLabel,
 } from "@/constants/enums/implementations/implementation-work-status.enum";
 import { useAuth } from "@/contexts/AuthContext";
+import { useDismissableDetails } from "@/hooks/useDismissableDetails";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 import type {
@@ -91,7 +92,13 @@ function ImplementationHeader({ item }: { item: ImplementationSummary }) {
     <div className={styles.accordionHeader}>
       <div className={styles.identity}>
         <div className={styles.titleRow}>
-          <strong>{item.name}</strong>
+          <Link
+            className={styles.titleLink}
+            href={`/implementations/${item.id}`}
+            title="Abrir implantação"
+          >
+            {item.name}
+          </Link>
           <StatusBadge
             label={ImplementationStatusLabel(item.status)}
             color={ImplementationStatusColor(item.status)}
@@ -147,18 +154,30 @@ function ImplementationHeader({ item }: { item: ImplementationSummary }) {
 
 function ImplementationActions({ item }: { item: ImplementationSummary }) {
   const { hasPermission } = useAuth();
+  const menuRef = useDismissableDetails();
   const canCreateActivity = hasPermission(PERMISSIONS.ACTIVITIES_CREATE);
+  const canSeeDailyReports = hasPermission(PERMISSIONS.DAILY_REPORTS);
 
   return (
-    <details className={styles.actionMenu}>
+    <details ref={menuRef} className={styles.actionMenu}>
       <summary aria-label={`Ações de ${item.name}`} title="Ações da implantação">
-        <DotsThreeVertical size={20} aria-hidden="true" />
+        <DotsThreeVertical size={20} weight="bold" aria-hidden="true" />
       </summary>
       <div className={styles.actionMenuItems}>
-        <Link href={`/implementations/${item.id}`}>Abrir implantação</Link>
+        <Link href={`/implementations/${item.id}`}>
+          <ArrowSquareOut size={17} aria-hidden="true" />
+          Abrir implantação
+        </Link>
         {canCreateActivity && item.status === "IN_PROGRESS" ? (
           <Link href={`/implementations/${item.id}?tab=work&action=addActivity`}>
+            <Plus size={17} aria-hidden="true" />
             Adicionar atividade
+          </Link>
+        ) : null}
+        {canSeeDailyReports ? (
+          <Link href={`/implementations/${item.id}?tab=dailyReports`}>
+            <ClipboardText size={17} aria-hidden="true" />
+            Diário de Obra
           </Link>
         ) : null}
       </div>

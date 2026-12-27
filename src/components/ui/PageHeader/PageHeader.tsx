@@ -5,17 +5,27 @@ export interface PageHeaderProps {
   title: string;
   description?: string;
   action?: ReactNode;
+  /** Atalho de ajuda contextual, ao lado do título. */
+  help?: ReactNode;
 }
 
 export default function PageHeader({
   title,
   description,
   action,
+  help,
 }: PageHeaderProps) {
   return (
     <div className={styles.pageHeader}>
       <div>
-        <h1 className={styles.title}>{title}</h1>
+        {help ? (
+          <div className={styles.titleRow}>
+            <h1 className={styles.title}>{title}</h1>
+            {help}
+          </div>
+        ) : (
+          <h1 className={styles.title}>{title}</h1>
+        )}
         {description ? (
           <p className={styles.description}>{description}</p>
         ) : null}

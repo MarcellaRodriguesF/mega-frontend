@@ -2,13 +2,17 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CloudRain, Sun } from "@phosphor-icons/react";
 
 import Button from "@/components/ui/Button/Button";
+import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
+import DataTable from "@/components/ui/DataTable/DataTable";
+import FormSection from "@/components/ui/FormSection/FormSection";
 import Input from "@/components/ui/Input/Input";
+import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
 import Drawer from "@/components/layout/Drawer/Drawer";
 import { useToast } from "@/contexts/ToastContext";
 import { dailyReportsApi } from "@/services/api/daily-reports/daily-reports.api";
+import type { WeatherCondition } from "@/services/api/daily-reports/daily-reports.types";
 import { dailyReportErrorMessage } from "../daily-report-rules";
 import styles from "./DailyReport.module.css";
 
@@ -29,6 +33,7 @@ export default function WeatherConditionsDrawer({ open, onClose }: { open: boole
     mutationFn: () => dailyReportsApi.createWeatherCondition({ name: name.trim(), workable, sortOrder: ((query.data?.length ?? 0) + 1) * 10 }),
     onSuccess: () => {
       setName("");
+      setWorkable(true);
       toast.success("Condição adicionada.");
       void refresh();
     },
@@ -43,25 +48,42 @@ export default function WeatherConditionsDrawer({ open, onClose }: { open: boole
   return (
     <Drawer open={open} onClose={onClose} title="Condições climáticas" description="Opções exibidas para manhã e tarde. Diários já registrados mantêm o texto da época.">
       <div className={styles.stack}>
-        <ul className={styles.pickerList}>
-          {(query.data ?? []).map((item) => (
-            <li key={item.id} className={styles.itemCard} style={{ gridTemplateColumns: "1fr auto", alignItems: "center", opacity: item.isActive ? 1 : 0.6 }}>
-              <span className={styles.row}>
-                {item.workable ? <Sun size={18} color="#eab308" weight="fill" /> : <CloudRain size={18} color="#3b82f6" />}
-                {item.name}
-              </span>
-              <Button variant="outline" text={item.isActive ? "Desativar" : "Reativar"} loading={toggle.isPending && toggle.variables?.id === item.id} onClick={() => toggle.mutate({ id: item.id, isActive: !item.isActive })} />
-            </li>
-          ))}
-        </ul>
-        <div className={styles.itemCard}>
-          <Input id="weather-new-name" label="Nova condição" placeholder="Ex.: Neblina / Praticável" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-          <label className={styles.toggle}>
-            <input type="checkbox" checked={workable} onChange={(event) => setWorkable(event.target.checked)} />
-            Praticável (permite trabalho)
-          </label>
-          <Button text="Adicionar" loading={create.isPending} disabled={name.trim().length < 2} onClick={() => create.mutate()} />
-        </div>
+        <DataTable<WeatherCondition>
+          columns={[
+            { key: "name", header: "Condição", mobileRole: "title" },
+            {
+              key: "workable",
+              header: "Trabalho",
+              render: (item) => <StatusBadge label={item.workable ? "Praticável" : "Não praticável"} color={item.workable ? "green" : "gray"} />,
+            },
+            {
+              key: "isActive",
+              header: "Situação",
+              mobileRole: "status",
+              render: (item) => <StatusBadge label={item.isActive ? "Ativa" : "Inativa"} color={item.isActive ? "blue" : "gray"} />,
+            },
+          ]}
+          data={query.data ?? []}
+          getRowKey={(item) => item.id}
+          isLoading={query.isLoading}
+          pagination={false}
+          emptyMessage="Nenhuma condição cadastrada."
+          actions={(item) => (
+            <Button
+              variant="outline"
+              text={item.isActive ? "Desativar" : "Reativar"}
+              loading={toggle.isPending && toggle.variables?.id === item.id}
+              onClick={() => toggle.mutate({ id: item.id, isActive: !item.isActive })}
+            />
+          )}
+        />
+        <FormSection title="Nova condição">
+          <Input id="weather-new-name" label="Nome" placeholder="Ex.: Neblina / Praticável" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+          <CheckBoxInput id="weather-new-workable" label="Praticável (permite trabalho)" checked={workable} onChange={(event) => setWorkable(event.target.checked)} />
+          <div>
+            <Button text="Adicionar" loading={create.isPending} disabled={name.trim().length < 2} onClick={() => create.mutate()} />
+          </div>
+        </FormSection>
       </div>
     </Drawer>
   );

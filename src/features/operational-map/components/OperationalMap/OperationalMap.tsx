@@ -387,12 +387,12 @@ export default function OperationalMap() {
         </p>
       ) : null}
 
-      {/* Fora do quadro: nunca cobre os controles do mapa nem o aviso do Google. */}
+      {/* Fora do quadro: nunca cobre os controles do mapa. */}
       {mapError && !mapErrorDismissed ? (
         <div className={styles.mapError} role="alert">
           <Warning size={18} aria-hidden="true" />
           <div>
-            <strong>Google Maps com restrição</strong>
+            <strong>Mapa base indisponível</strong>
             <span>{mapError}</span>
             <span>Os registros continuam acessíveis em “Lista de locais”.</span>
           </div>

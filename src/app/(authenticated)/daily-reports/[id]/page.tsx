@@ -4,11 +4,13 @@ import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CameraPlus, ClipboardText, Clock, CloudSun, NotePencil, UsersThree } from "@phosphor-icons/react";
+import { CameraPlus, ClipboardText, Clock, CloudSun, IdentificationCard, NotePencil, UsersThree } from "@phosphor-icons/react";
 
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
 import HistoryTimeline, { type HistoryTone } from "@/components/ui/HistoryTimeline/HistoryTimeline";
+import InfoCardGrid from "@/components/ui/InfoCardGrid/InfoCardGrid";
+import InfoField from "@/components/ui/InfoField/InfoField";
 import Modal from "@/components/ui/Modal/Modal";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
 import PageState from "@/components/ui/PageState/PageState";
@@ -21,6 +23,8 @@ import { PERMISSIONS } from "@/constants/enums/permissions";
 import { useInfiniteHistory } from "@/hooks/useInfiniteHistory";
 import { dailyReportsApi } from "@/services/api/daily-reports/daily-reports.api";
 import ActivitiesSection, { orderedActivities } from "@/features/daily-reports/components/ActivitiesSection";
+import IdentificationDrawer from "@/features/daily-reports/components/IdentificationDrawer";
+import { useDailyReportCatalogs } from "@/features/daily-reports/components/LinkFields";
 import LaborSection from "@/features/daily-reports/components/LaborSection";
 import PhotosSection from "@/features/daily-reports/components/PhotosSection";
 import ReasonDrawer from "@/features/daily-reports/components/ReasonDrawer";
@@ -30,20 +34,12 @@ import { REPORT_STATUS_COLOR, dailyReportErrorMessage, formatDate, formatDateTim
 import { useDailyReportEditor } from "@/features/daily-reports/useDailyReportEditor";
 import styles from "@/features/daily-reports/components/DailyReport.module.css";
 
-const SECTIONS = [
-  { id: "clima", label: "Clima" },
-  { id: "equipe", label: "Mão de obra" },
-  { id: "atividades", label: "Atividades" },
-  { id: "fotos", label: "Fotos" },
-  { id: "observacoes", label: "Observações" },
-  { id: "historico", label: "Histórico" },
-];
-
 const EVENT_TONE: Record<string, HistoryTone> = {
   DAILY_REPORT_APPROVED: "primary",
   DAILY_REPORT_REJECTED: "danger",
   DAILY_REPORT_RECTIFICATION_OPENED: "warning",
   DAILY_REPORT_SUBMITTED: "info",
+  DAILY_REPORT_LINKS_CHANGED: "info",
 };
 
 export default function DailyReportPage({ params }: { params: Promise<{ id: string }> }) {
@@ -54,7 +50,9 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
   const canAccess = hasPermission(PERMISSIONS.DAILY_REPORTS);
   const editor = useDailyReportEditor(id, canAccess);
   const { detail, content, editable } = editor;
-  const [dialog, setDialog] = useState<"approve" | "reject" | "rectify" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"approve" | "reject" | "rectify" | "delete" | "identification" | null>(null);
+  const links = { implementationId: content?.implementationId ?? null, companyId: content?.companyId ?? null };
+  const { companies, implementations } = useDailyReportCatalogs(canAccess && editable);
 
   const weatherQuery = useQuery({
     queryKey: ["daily-report-weather", "active"],
@@ -63,15 +61,15 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
     staleTime: 10 * 60 * 1000,
   });
   const laborQuery = useQuery({
-    queryKey: ["daily-report-labor", detail?.implementation.id],
-    queryFn: async () => (await dailyReportsApi.laborSuggestions(detail!.implementation.id)).data,
+    queryKey: ["daily-report-labor", links.implementationId, links.companyId],
+    queryFn: async () => (await dailyReportsApi.laborSuggestions(links)).data,
     enabled: Boolean(detail) && editable,
     staleTime: 5 * 60 * 1000,
   });
   const plannedQuery = useQuery({
-    queryKey: ["daily-report-planned", detail?.implementation.id],
-    queryFn: async () => (await dailyReportsApi.plannedActivities(detail!.implementation.id)).data,
-    enabled: Boolean(detail) && editable,
+    queryKey: ["daily-report-planned", links.implementationId],
+    queryFn: async () => (await dailyReportsApi.plannedActivities(links.implementationId!)).data,
+    enabled: Boolean(detail) && editable && Boolean(links.implementationId),
     staleTime: 5 * 60 * 1000,
   });
   const history = useInfiniteHistory({
@@ -139,6 +137,16 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
   const activities = orderedActivities(content.activities);
   const statusLabel = detail.status === "APPROVED" && detail.revision > 0 ? `${detail.statusLabel} · retificação ${detail.revision}` : detail.statusLabel;
   const updateContent = (changes: Partial<typeof content>) => editor.update((current) => ({ ...current, ...changes }));
+  // Identificação: no modo de edição mostra o conteúdo local (ainda não sincronizado) com os nomes dos catálogos.
+  const companyLabel = editable
+    ? (companies.data?.find((item) => item.id === content.companyId)?.tradeName ?? (content.companyId === detail.company?.id ? detail.company?.name : null))
+    : detail.company?.name;
+  const implementationLabel = editable
+    ? (implementations.data?.find((item) => item.id === content.implementationId)?.name ?? (content.implementationId === detail.implementation?.id ? detail.implementation?.name : null))
+    : detail.implementation?.name;
+  const implementationId = editable ? content.implementationId : (detail.implementation?.id ?? null);
+  const workLabel = (editable ? content.workName : detail.workName) || implementationLabel || null;
+  const plannedLinks = content.activities.filter((item) => item.activityId).length;
 
   return (
     <PageContainer>
@@ -155,36 +163,30 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
 
       <div className={styles.stack}>
         {/* Identificação (modelo do relatório de referência) */}
-        <section className={styles.itemCard}>
-          <div className={styles.identity}>
-            <div className={styles.row} style={{ justifyContent: "space-between" }}>
-              <h2 className={styles.identityTitle}>
-                <Link href={`/implementations/${detail.implementation.id}`}>{detail.implementation.name}</Link>
-              </h2>
+        <Card
+          title="Identificação"
+          icon={<IdentificationCard size={20} />}
+          display="default"
+          actions={
+            <div className={styles.row}>
               <StatusBadge label={statusLabel} color={REPORT_STATUS_COLOR[detail.status]} />
+              {editable ? <Button variant="outline" text="Editar" onClick={() => setDialog("identification")} /> : null}
             </div>
-            <dl className={styles.facts}>
-              <div>
-                <dt>Cliente</dt>
-                <dd>{detail.implementation.company?.name ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Data</dt>
-                <dd>
-                  {formatDate(detail.reportDate)} · {detail.weekday}
-                </dd>
-              </div>
-              <div>
-                <dt>Criado por</dt>
-                <dd>{detail.createdBy.name}</dd>
-              </div>
-              <div>
-                <dt>Aprovado por</dt>
-                <dd>{detail.approvedBy ? `${detail.approvedBy.name} (${formatDateTime(detail.approvedAt)})` : "—"}</dd>
-              </div>
-            </dl>
-          </div>
-        </section>
+          }
+        >
+          <InfoCardGrid>
+            <InfoField label="Obra / serviço" value={workLabel} fallback="Não informada" />
+            <InfoField label="Cliente" value={companyLabel} fallback="Não vinculado" />
+            <InfoField
+              label="Implantação"
+              value={implementationId && implementationLabel ? <Link href={`/implementations/${implementationId}`}>{implementationLabel}</Link> : null}
+              fallback="Não vinculada"
+            />
+            <InfoField label="Data" value={`${formatDate(detail.reportDate)} · ${detail.weekday}`} />
+            <InfoField label="Criado por" value={detail.createdBy.name} />
+            <InfoField label="Aprovado por" value={detail.approvedBy ? `${detail.approvedBy.name} (${formatDateTime(detail.approvedAt)})` : null} />
+          </InfoCardGrid>
+        </Card>
 
         {/* Avisos */}
         {detail.status === "REJECTED" && detail.rejectedReason ? (
@@ -240,39 +242,17 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
           </div>
         ) : null}
 
-        <nav className={styles.sectionNav} aria-label="Seções do diário">
-          {SECTIONS.map((section) => (
-            <a key={section.id} href={`#${section.id}`}>
-              {section.label}
-            </a>
-          ))}
-        </nav>
-
         <div id="clima" className={styles.anchor}>
           <Card title="Condições climáticas" icon={<CloudSun size={20} />} display="default">
-            {editable ? (
-              <WeatherSection
-                conditions={weatherQuery.data ?? []}
-                morningId={content.morningConditionId}
-                afternoonId={content.afternoonConditionId}
-                notes={content.weatherNotes}
-                saved={{ morning: detail.weather.morning, afternoon: detail.weather.afternoon }}
-                editable
-                onChange={updateContent}
-              />
-            ) : (
-              <div className={styles.stack}>
-                <div className={styles.grid2}>
-                  <p style={{ margin: 0 }}>
-                    <strong>Manhã:</strong> {detail.weather.morning?.name ?? "não informado"}
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    <strong>Tarde:</strong> {detail.weather.afternoon?.name ?? "não informado"}
-                  </p>
-                </div>
-                {detail.weather.notes ? <p className={styles.muted}>{detail.weather.notes}</p> : null}
-              </div>
-            )}
+            <WeatherSection
+              conditions={weatherQuery.data ?? []}
+              morningId={content.morningConditionId}
+              afternoonId={content.afternoonConditionId}
+              notes={editable ? content.weatherNotes : detail.weather.notes}
+              saved={{ morning: detail.weather.morning, afternoon: detail.weather.afternoon }}
+              editable={editable}
+              onChange={updateContent}
+            />
           </Card>
         </div>
 
@@ -287,6 +267,7 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
             <ActivitiesSection
               rows={content.activities}
               planned={plannedQuery.data ?? []}
+              hasImplementation={Boolean(content.implementationId)}
               editable={editable}
               canAdjustProgress={actions.adjustProgress.allowed}
               onChange={(rows) => updateContent({ activities: rows })}
@@ -374,6 +355,21 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
+      {dialog === "identification" ? (
+        <IdentificationDrawer
+          open
+          value={{ companyId: content.companyId, implementationId: content.implementationId, workName: content.workName }}
+          plannedLinks={plannedLinks}
+          onClose={() => setDialog(null)}
+          onSave={(value, options) =>
+            editor.update((current) => ({
+              ...current,
+              ...value,
+              activities: options.clearPlannedLinks ? current.activities.map((item) => ({ ...item, activityId: null })) : current.activities,
+            }))
+          }
+        />
+      ) : null}
       <Modal
         open={dialog === "approve"}
         title="Aprovar diário?"
@@ -407,7 +403,7 @@ export default function DailyReportPage({ params }: { params: Promise<{ id: stri
       <Modal
         open={dialog === "delete"}
         title="Excluir rascunho?"
-        description="O diário deixa de aparecer. O número não é reaproveitado e a exclusão fica no histórico da obra."
+        description="O diário deixa de aparecer. O número não é reaproveitado e a exclusão fica no histórico."
         confirmText="Excluir"
         variant="danger"
         isLoading={workflow.isPending}

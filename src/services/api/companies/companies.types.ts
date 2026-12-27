@@ -88,3 +88,35 @@ export interface ContactsCompany {
 export type CreateCompanyResponse = ApiSuccess<Company>;
 export type CompanyResponse = ApiSuccess<Company>;
 export type CompaniesResponse = ApiSuccess<Company[]>;
+
+/** Dados da consulta de CNPJ (fonte externa via backend). Nada é gravado pela consulta. */
+export interface CnpjLookupData {
+  cnpj: string;
+  corporateName: string | null;
+  tradeName: string | null;
+  registrationStatus: string | null;
+  registrationStatusDate: string | null;
+  openingDate: string | null;
+  legalNature: string | null;
+  companySize: string | null;
+  mainActivity: { code: string; description: string } | null;
+  secondaryActivities: { code: string; description: string }[];
+  address: {
+    zipCode: string | null;
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    city: string | null;
+    state: string | null;
+  };
+  phone: string | null;
+  email: string | null;
+}
+
+export interface CnpjLookupResult {
+  data: CnpjLookupData;
+  provider: string;
+  fetchedAt: string;
+  cached: boolean;
+}

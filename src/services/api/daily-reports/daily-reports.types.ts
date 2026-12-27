@@ -81,13 +81,13 @@ export interface DailyReportDetail {
   statusLabel: string;
   revision: number;
   version: number;
-  implementation: {
-    id: string;
-    name: string;
-    status: string;
-    unitName: string | null;
-    company: { id: string | null; name: string; tradeName: string } | null;
-  };
+  /** Obra/serviço em texto livre (opcional). */
+  workName: string | null;
+  /** Identificação exibida: obra/serviço ou nome da implantação. */
+  workLabel: string | null;
+  /** Vínculos opcionais: o diário pode existir sem cliente e sem implantação. */
+  implementation: { id: string; name: string; status: string; unitName: string | null } | null;
+  company: { id: string | null; name: string; tradeName: string } | null;
   weather: { morning: WeatherPeriod | null; afternoon: WeatherPeriod | null; notes: string | null };
   notes: string | null;
   createdBy: { id: string | null; name: string };
@@ -114,7 +114,10 @@ export interface DailyReportListItem {
   status: DailyReportStatus;
   statusLabel: string;
   revision: number;
-  implementation: { id: string; name: string; companyName: string | null };
+  workName: string | null;
+  workLabel: string | null;
+  implementation: { id: string; name: string } | null;
+  company: { id: string | null; name: string } | null;
   createdBy: { id: string | null; name: string };
   approvedBy: { id: string | null; name: string } | null;
   morningConditionName: string | null;
@@ -142,8 +145,46 @@ export interface DailyReportQuery {
   to?: string;
   createdBy?: "ALL" | "MINE";
   search?: string;
+  sortBy?: DailyReportSortKey;
+  sortDirection?: "asc" | "desc";
   page?: number;
   pageSize?: number;
+}
+
+export type DailyReportSortKey = "number" | "reportDate" | "status" | "createdBy";
+
+export interface DailyReportCompanyOption {
+  id: string;
+  tradeName: string;
+}
+
+/** Último diário da mesma obra com mão de obra (opção de copiar na abertura). */
+export interface PreviousLabor {
+  id: string;
+  number: number;
+  reportDate: string;
+  rows: number;
+  workers: number;
+}
+
+export interface DailyReportLinks {
+  companyId: string | null;
+  implementationId: string | null;
+  workName: string | null;
+}
+
+export interface CreateDailyReportInput extends DailyReportLinks {
+  reportDate: string;
+  copyLaborFromPrevious: boolean;
+}
+
+export interface ExportPdfParams {
+  implementationId?: string;
+  companyId?: string;
+  from?: string;
+  to?: string;
+  scope: "approved" | "all";
+  title?: string;
 }
 
 export interface DailyReportImplementationOption {
@@ -207,7 +248,7 @@ export interface DailyReportEventsPage {
 }
 
 /** Conteúdo editável enviado no salvamento progressivo. */
-export interface DailyReportContentInput {
+export interface DailyReportContentInput extends DailyReportLinks {
   version: number;
   morningConditionId: string | null;
   afternoonConditionId: string | null;

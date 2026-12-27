@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import Card from "@/components/ui/Card/Card";
 import Button from "@/components/ui/Button/Button";
 import PageState from "@/components/ui/PageState/PageState";
@@ -112,6 +113,7 @@ function NotificationsContent() {
     <PageContainer>
       <PageHeader
         title="Notificações"
+        help={<ContextHelp context="notifications" />}
         description={
           unread
             ? `${unread} não lida${unread === 1 ? "" : "s"}`

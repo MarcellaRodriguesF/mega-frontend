@@ -13,6 +13,7 @@ import {
 
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
+import ContextHelp from "@/features/help/components/ContextHelp";
 import PageState from "@/components/ui/PageState/PageState";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -78,6 +79,7 @@ export default function SettingsPage() {
     <PageContainer>
       <PageHeader
         title="Configurações"
+        help={<ContextHelp context="settings" />}
         description="Gerencie os parâmetros e informações da plataforma."
       />
 

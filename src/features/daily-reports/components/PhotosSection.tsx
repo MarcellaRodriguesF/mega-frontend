@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowsClockwise, Camera, CaretLeft, CaretRight, ImageSquare, Trash, X } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 
+import Button from "@/components/ui/Button/Button";
+import IconButton from "@/components/ui/IconButton/IconButton";
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
 import Modal from "@/components/ui/Modal/Modal";
@@ -12,7 +14,7 @@ import { dailyReportsApi } from "@/services/api/daily-reports/daily-reports.api"
 import type { DailyReportDetail, DailyReportPhoto } from "@/services/api/daily-reports/daily-reports.types";
 import { dailyReportErrorMessage, formatDateTime } from "../daily-report-rules";
 import type { PendingPhoto } from "../useDailyReportEditor";
-import AuthedImage from "./AuthedImage";
+import AuthedImage from "@/components/ui/AuthedImage/AuthedImage";
 import styles from "./DailyReport.module.css";
 
 interface PhotosSectionProps {
@@ -39,7 +41,7 @@ function CaptionEditor({ reportId, photo }: { reportId: string; photo: DailyRepo
     onError: (error) => toast.error(dailyReportErrorMessage(error, "Não foi possível salvar a legenda.")),
   });
   return (
-    <div style={{ maxWidth: 520, margin: "0 auto", color: "var(--color-text)", background: "var(--color-surface)", padding: "0.6rem", borderRadius: "0.6rem" }}>
+    <div className={styles.captionEditor}>
       <Input id="lightbox-caption" label="Legenda" value={caption} maxLength={500} onChange={(event) => setCaption(event.target.value)} onBlur={() => caption !== (photo.caption ?? "") && save.mutate()} />
     </div>
   );
@@ -79,12 +81,10 @@ function Lightbox({
         <span>
           {index + 1} de {photos.length}
         </span>
-        <button type="button" onClick={onClose} aria-label="Fechar">
-          <X size={22} />
-        </button>
+        <IconButton action="close" label="Fechar fotografia" onClick={onClose} />
       </div>
       <div className={styles.lightboxStage}>
-        <AuthedImage reportId={detail.id} photoId={photo.id} alt={photo.caption ?? "Fotografia do diário"} />
+        <AuthedImage cacheKey={["daily-report-photo", detail.id, photo.id]} load={() => dailyReportsApi.photoBlob(detail.id, photo.id)} alt={photo.caption ?? "Fotografia do diário"} />
         {index > 0 ? (
           <button type="button" className={styles.lightboxNav} data-side="prev" aria-label="Foto anterior" onClick={() => onIndex(index - 1)}>
             <CaretLeft size={22} />
@@ -119,6 +119,10 @@ export default function PhotosSection({ detail, activities, editable, currentUse
   const [busy, setBusy] = useState(false);
   const [viewer, setViewer] = useState<number | null>(null);
   const [toDelete, setToDelete] = useState<DailyReportPhoto | null>(null);
+  // O FileUpload da plataforma é de arquivo único, sem captura pela câmera:
+  // aqui são dois inputs ocultos (câmera traseira e galeria múltipla) acionados por Button.
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
 
   const byId = new Map(detail.photos.map((photo) => [photo.id, photo]));
   const ordered = detail.photoGroups.flatMap((group) => group.photoIds.map((id) => byId.get(id)).filter((photo): photo is DailyReportPhoto => Boolean(photo)));
@@ -166,16 +170,10 @@ export default function PhotosSection({ detail, activities, editable, currentUse
           </div>
           <Input id="photo-caption" label="Legenda (opcional)" placeholder="Aplicada às próximas fotos" value={caption} maxLength={500} onChange={(event) => setCaption(event.target.value)} />
           <div className={styles.captureButtons}>
-            <label className={styles.captureButton}>
-              <Camera size={26} />
-              {busy ? "Preparando…" : "Fotografar"}
-              <input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(event) => { void handleFiles(event.target.files); event.target.value = ""; }} />
-            </label>
-            <label className={styles.captureButton}>
-              <ImageSquare size={26} />
-              Galeria
-              <input type="file" accept="image/*" multiple disabled={busy} onChange={(event) => { void handleFiles(event.target.files); event.target.value = ""; }} />
-            </label>
+            <Button text="Fotografar" loading={busy} textLoading="Preparando..." onClick={() => cameraRef.current?.click()} />
+            <Button variant="outline" text="Escolher da galeria" disabled={busy} onClick={() => galleryRef.current?.click()} />
+            <input ref={cameraRef} hidden type="file" accept="image/*" capture="environment" onChange={(event) => { void handleFiles(event.target.files); event.target.value = ""; }} />
+            <input ref={galleryRef} hidden type="file" accept="image/*" multiple onChange={(event) => { void handleFiles(event.target.files); event.target.value = ""; }} />
           </div>
           <p className={styles.muted}>As fotos são reduzidas no aparelho e ficam guardadas aqui até o envio, mesmo sem internet.</p>
         </div>
@@ -185,9 +183,7 @@ export default function PhotosSection({ detail, activities, editable, currentUse
         <div className={styles.photoGroup}>
           <div className={styles.row} style={{ justifyContent: "space-between" }}>
             <h3 className={styles.photoGroupTitle} style={{ flex: 1 }}>Aguardando envio ({pending.length})</h3>
-            <button type="button" className={styles.iconAction} aria-label="Tentar enviar agora" onClick={onRetry}>
-              <ArrowsClockwise size={16} />
-            </button>
+            <Button variant="outline" text="Tentar enviar agora" onClick={onRetry} />
           </div>
           <div className={styles.photoGrid}>
             {pending.map((item) => (
@@ -202,9 +198,7 @@ export default function PhotosSection({ detail, activities, editable, currentUse
                   {item.lastError ? <span style={{ color: "var(--color-error)" }}>{item.lastError}</span> : null}
                 </div>
                 {item.lastError ? (
-                  <button type="button" className={styles.chip} onClick={() => onDiscardPending(item.clientRequestId)}>
-                    Descartar
-                  </button>
+                  <Button variant="outline" text="Descartar" onClick={() => onDiscardPending(item.clientRequestId)} />
                 ) : null}
               </div>
             ))}
@@ -225,16 +219,14 @@ export default function PhotosSection({ detail, activities, editable, currentUse
               return (
                 <div className={styles.photoCard} key={photo.id}>
                   <button type="button" className={styles.photoThumb} aria-label={`Ampliar ${photo.caption ?? "fotografia"}`} onClick={() => setViewer(ordered.findIndex((item) => item.id === photo.id))}>
-                    <AuthedImage reportId={detail.id} photoId={photo.id} alt={photo.caption ?? "Fotografia do diário"} />
+                    <AuthedImage cacheKey={["daily-report-photo", detail.id, photo.id]} load={() => dailyReportsApi.photoBlob(detail.id, photo.id)} alt={photo.caption ?? "Fotografia do diário"} />
                   </button>
                   <div className={styles.photoMeta}>
                     {photo.caption ? <span>{photo.caption}</span> : null}
                     <span className={styles.muted}>{formatDateTime(photo.takenAt)}</span>
                   </div>
                   {canDelete ? (
-                    <button type="button" className={styles.iconAction} data-danger="true" aria-label="Remover fotografia" style={{ position: "absolute", top: "0.6rem", right: "0.6rem", width: 34, height: 34 }} onClick={() => setToDelete(photo)}>
-                      <Trash size={16} />
-                    </button>
+                    <IconButton action="delete" size="sm" label="Remover fotografia" className={styles.photoDelete} onClick={() => setToDelete(photo)} />
                   ) : null}
                 </div>
               );

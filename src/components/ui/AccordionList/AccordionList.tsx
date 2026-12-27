@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import PageState from "@/components/ui/PageState/PageState";
 import styles from "./AccordionList.module.css";
@@ -40,6 +40,14 @@ export default function AccordionList<T>({
     });
   }
 
+  /** Clicar em qualquer área livre do cabeçalho expande; links, botões e menus mantêm a própria ação. */
+  function toggleFromHeader(event: MouseEvent<HTMLDivElement>, id: string) {
+    const target = event.target as HTMLElement;
+    if (target.closest("a, button, input, select, textarea, label, summary, details, [role='menu']")) return;
+    if (window.getSelection()?.toString()) return;
+    toggle(id);
+  }
+
   if (isLoading) return <PageState type="loading" />;
   if (items.length === 0) return <PageState type="empty" title={emptyMessage} />;
 
@@ -53,8 +61,11 @@ export default function AccordionList<T>({
         const headerId = `${instanceId}-accordion-header-${safeId}`;
 
         return (
-          <article className={styles.item} key={id}>
-            <div className={styles.header}>
+          <article
+            className={`${styles.item} ${expanded ? styles.itemExpanded : ""}`}
+            key={id}
+          >
+            <div className={styles.header} onClick={(event) => toggleFromHeader(event, id)}>
               <button
                 className={styles.toggle}
                 type="button"

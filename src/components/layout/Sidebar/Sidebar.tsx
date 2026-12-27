@@ -23,6 +23,7 @@ import {
   MapTrifold,
   Notebook,
   type Icon,
+  Question,
 } from "@phosphor-icons/react";
 import styles from "./Sidebar.module.css";
 
@@ -95,10 +96,14 @@ export default function Sidebar({
     {
       label: "Administração",
       items: [
-        // Módulo de relatórios ainda não existe: item informativo, sem link para página inexistente.
-        { label: "Relatórios", href: "/reports", Icon: ChartBar, visible: hasPermission(PERMISSIONS.REPORTS), soon: true },
+        { label: "Relatórios", href: "/reports", Icon: ChartBar, visible: hasPermission(PERMISSIONS.REPORTS) },
         { label: "Configurações", href: "/settings", Icon: GearSix, visible: hasPermission(PERMISSIONS.SETTINGS) },
       ],
+    },
+    {
+      label: "Suporte",
+      // Central de Ajuda: todos os usuários autenticados (o conteúdo respeita as permissões).
+      items: [{ label: "Ajuda", href: "/help", Icon: Question, visible: true }],
     },
   ];
 

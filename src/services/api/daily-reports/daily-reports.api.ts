@@ -2,6 +2,8 @@ import { apiClient } from "../api-client";
 import type { ApiSuccess } from "../auth/auth.types";
 import type {
   ActivityExecution,
+  CreateDailyReportInput,
+  DailyReportCompanyOption,
   DailyReportContentInput,
   DailyReportDetail,
   DailyReportEventsPage,
@@ -9,9 +11,11 @@ import type {
   DailyReportPage,
   DailyReportPhoto,
   DailyReportQuery,
+  ExportPdfParams,
   LaborSuggestions,
   PhotoUploadInput,
   PlannedActivityOption,
+  PreviousLabor,
   WeatherCondition,
 } from "./daily-reports.types";
 
@@ -38,7 +42,7 @@ export const dailyReportsApi = {
   list: (query: DailyReportQuery) =>
     apiClient.get<ApiSuccess<DailyReportPage>>(`/daily-reports${queryString({ ...query })}`),
   get: (id: string) => apiClient.get<ApiSuccess<DailyReportDetail>>(`/daily-reports/${id}`),
-  create: (input: { implementationId: string; reportDate: string; copyLaborFromPrevious: boolean }) =>
+  create: (input: CreateDailyReportInput) =>
     apiClient.post<ApiSuccess<DailyReportDetail>>("/daily-reports", input),
   saveContent: (id: string, input: DailyReportContentInput) =>
     apiClient.put<ApiSuccess<DailyReportDetail>>(`/daily-reports/${id}/content`, input),
@@ -70,6 +74,9 @@ export const dailyReportsApi = {
   deletePhoto: (id: string, photoId: string) => apiClient.delete<ApiSuccess<null>>(`/daily-reports/${id}/photos/${photoId}`),
   photoBlob: (id: string, photoId: string) => apiClient.getBlob(`/daily-reports/${id}/photos/${photoId}/file`),
 
+  catalogCompanies: () => apiClient.get<ApiSuccess<DailyReportCompanyOption[]>>("/daily-reports/catalog/companies"),
+  previousLabor: (links: { implementationId?: string | null; companyId?: string | null }) =>
+    apiClient.get<ApiSuccess<PreviousLabor | null>>(`/daily-reports/catalog/previous-labor${queryString(links)}`),
   catalogImplementations: () =>
     apiClient.get<ApiSuccess<DailyReportImplementationOption[]>>("/daily-reports/catalog/implementations"),
   weatherConditions: (includeInactive = false) =>
@@ -78,14 +85,14 @@ export const dailyReportsApi = {
     apiClient.post<ApiSuccess<WeatherCondition>>("/daily-reports/catalog/weather-conditions", input),
   updateWeatherCondition: (id: string, input: Partial<{ name: string; workable: boolean; isActive: boolean; sortOrder: number }>) =>
     apiClient.patch<ApiSuccess<WeatherCondition>>(`/daily-reports/catalog/weather-conditions/${id}`, input),
-  laborSuggestions: (implementationId: string) =>
-    apiClient.get<ApiSuccess<LaborSuggestions>>(`/daily-reports/catalog/labor${queryString({ implementationId })}`),
+  laborSuggestions: (links: { implementationId?: string | null; companyId?: string | null }) =>
+    apiClient.get<ApiSuccess<LaborSuggestions>>(`/daily-reports/catalog/labor${queryString(links)}`),
   plannedActivities: (implementationId: string) =>
     apiClient.get<ApiSuccess<PlannedActivityOption[]>>(`/daily-reports/catalog/planned-activities${queryString({ implementationId })}`),
   activityExecutions: (activityId: string) =>
     apiClient.get<ApiSuccess<ActivityExecution[]>>(`/daily-reports/activity-executions${queryString({ activityId })}`),
 
   downloadReportPdf: (id: string, number: number) => download(`/daily-reports/${id}/pdf`, `diario-de-obra-n${number}.pdf`),
-  downloadExportPdf: (params: { implementationId: string; from?: string; to?: string; scope: "approved" | "all"; title?: string }) =>
-    download(`/daily-reports/export/pdf${queryString(params)}`, "diarios-de-obra.pdf"),
+  downloadExportPdf: (params: ExportPdfParams) =>
+    download(`/daily-reports/export/pdf${queryString({ ...params })}`, "diarios-de-obra.pdf"),
 };

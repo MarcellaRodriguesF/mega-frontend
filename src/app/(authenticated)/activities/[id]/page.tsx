@@ -8,6 +8,7 @@ import { ArrowsLeftRight } from "@phosphor-icons/react";
 
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
+import { ActivityDailyExecutions } from "@/features/daily-reports/components/ImplementationDailyReports";
 import InfoField from "@/components/ui/InfoField/InfoField";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 import PageHeader from "@/components/ui/PageHeader/PageHeader";
@@ -73,6 +74,7 @@ function ActivityDetailsContent({
 }) {
   const { id } = use(params);
   const { hasPermission } = useAuth();
+  const canAccessDailyReports = hasPermission(PERMISSIONS.DAILY_REPORTS);
   const toast = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -654,6 +656,16 @@ function ActivityDetailsContent({
               icon: <ArrowsLeftRight size={14} />,
             }))}
           />
+        </Card>
+      ) : null}
+
+      {canAccessDailyReports && activity.implementation ? (
+        <Card
+          title="Execução registrada em diários de obra"
+          display="default"
+          description="Quantidades e evolução lançadas nos diários. Não alteram o status nem o planejamento desta atividade."
+        >
+          <ActivityDailyExecutions activityId={activity.id} />
         </Card>
       ) : null}
 

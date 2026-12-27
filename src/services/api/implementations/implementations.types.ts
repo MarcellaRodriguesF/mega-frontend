@@ -253,6 +253,7 @@ export type ImplementationLifecycleOperationName =
   | "ASSIGN_RESPONSIBLE"
   | "REVISE_FORECAST"
   | "PLANNING"
+  | "DAILY_REPORT"
   | "DOCUMENT_UPLOAD"
   | "DOCUMENT_DELETE"
   | "CANCEL"

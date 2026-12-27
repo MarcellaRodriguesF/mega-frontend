@@ -30,6 +30,7 @@ import PageState from "@/components/ui/PageState/PageState";
 import Select from "@/components/ui/Select/Select";
 import StatusBadge from "@/components/ui/StatusBadge/StatusBadge";
 import Tabs from "@/components/ui/Tabs/Tabs";
+import ImplementationDailyReports from "@/features/daily-reports/components/ImplementationDailyReports";
 import Textarea from "@/components/ui/Textarea/Textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
@@ -60,7 +61,7 @@ import type { TabItem } from "@/components/ui/Tabs/Tabs";
 
 import styles from "./page.module.css";
 
-type Tab = "overview" | "work" | "documents" | "history";
+type Tab = "overview" | "work" | "dailyReports" | "documents" | "history";
 type DrawerMode =
   | "implementation"
   | "responsible"
@@ -82,6 +83,7 @@ type Confirmation =
 const tabs: TabItem[] = [
   { value: "overview", label: "Visão geral" },
   { value: "work", label: "Etapas e atividades" },
+  { value: "dailyReports", label: "Diário de Obra" },
   { value: "documents", label: "Documentos" },
   { value: "history", label: "Histórico" },
 ];
@@ -159,7 +161,10 @@ export default function ImplementationDetailsPage({
   const canPlanActivities = hasPermission(PERMISSIONS.ACTIVITIES_PLAN);
   const canLinkActivity = hasPermission(PERMISSIONS.ACTIVITIES_LINK);
   const canCancel = hasPermission(PERMISSIONS.IMPLEMENTATIONS_CANCEL);
-  const canCompleteImplementation = hasPermission(PERMISSIONS.IMPLEMENTATIONS_COMPLETE);
+  const canAccessDailyReports = hasPermission(PERMISSIONS.DAILY_REPORTS);
+  const canCompleteImplementation = hasPermission(
+    PERMISSIONS.IMPLEMENTATIONS_COMPLETE,
+  );
   const canUpdateImplementation = hasPermission(
     PERMISSIONS.IMPLEMENTATIONS_UPDATE,
   );
@@ -186,9 +191,13 @@ export default function ImplementationDetailsPage({
     else params.set("tab", next);
     params.delete("action");
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
   }
-  const [planningActivityId, setPlanningActivityId] = useState<string | null>(null);
+  const [planningActivityId, setPlanningActivityId] = useState<string | null>(
+    null,
+  );
   const [importOpen, setImportOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerMode>(() =>
     canCreateActivity && searchParams.get("action") === "addActivity"
@@ -237,12 +246,14 @@ export default function ImplementationDetailsPage({
   // ações da página já invalidam.
   const history = useInfiniteHistory({
     queryKey: ["implementation-events", id],
-    fetchPage: async (page, pageSize) => (await implementationsApi.listEvents(id, page, pageSize)).data,
+    fetchPage: async (page, pageSize) =>
+      (await implementationsApi.listEvents(id, page, pageSize)).data,
     enabled: canAccess && tab === "history",
   });
   const recentHistory = useInfiniteHistory({
     queryKey: ["implementation-events", id],
-    fetchPage: async (page, pageSize) => (await implementationsApi.listEvents(id, page, pageSize)).data,
+    fetchPage: async (page, pageSize) =>
+      (await implementationsApi.listEvents(id, page, pageSize)).data,
     enabled: canAccess && tab === "overview",
     pageSize: 5,
   });
@@ -275,7 +286,9 @@ export default function ImplementationDetailsPage({
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["implementation", id] });
     await queryClient.invalidateQueries({ queryKey: ["implementations"] });
-    await queryClient.invalidateQueries({ queryKey: ["implementation-responsibles"] });
+    await queryClient.invalidateQueries({
+      queryKey: ["implementation-responsibles"],
+    });
     await queryClient.invalidateQueries({
       queryKey: ["implementation-dashboard"],
     });
@@ -403,7 +416,9 @@ export default function ImplementationDetailsPage({
       toast.success("Implantação concluída. O registro ficou no histórico.");
       await refresh();
     } catch (error) {
-      toast.error(errorMessage(error, "Não foi possível concluir a implantação."));
+      toast.error(
+        errorMessage(error, "Não foi possível concluir a implantação."),
+      );
     } finally {
       setBusy(false);
     }
@@ -418,7 +433,9 @@ export default function ImplementationDetailsPage({
       toast.success("Implantação cancelada. O registro ficou no histórico.");
       await refresh();
     } catch (error) {
-      toast.error(errorMessage(error, "Não foi possível cancelar a implantação."));
+      toast.error(
+        errorMessage(error, "Não foi possível cancelar a implantação."),
+      );
     } finally {
       setBusy(false);
     }
@@ -595,7 +612,9 @@ export default function ImplementationDetailsPage({
   const today = localToday();
   // Atraso de atividade só é medido com a implantação em andamento (Central).
   const showDeadlines = implementation.status === "IN_PROGRESS";
-  const planningActivity = planningActivityId ? activities.find((item) => item.id === planningActivityId) ?? null : null;
+  const planningActivity = planningActivityId
+    ? (activities.find((item) => item.id === planningActivityId) ?? null)
+    : null;
   const canReceiveAsAssignedUser =
     implementation.status === "WAITING_RECEIPT" &&
     implementation.responsible?.id === user?.id &&
@@ -667,47 +686,49 @@ export default function ImplementationDetailsPage({
             </div>
           }
         />
-
-        <Card
-          title="Dados principais"
-          display="default"
-          actions={
-            <div className={styles.headerActions}>
-              {canAssignResponsible && lifecycle.operations.ASSIGN_RESPONSIBLE.allowed ? (
-                <Button
-                  variant="outline"
-                  text={
-                    implementation.responsible
-                      ? "Reatribuir responsável"
-                      : "Atribuir responsável"
-                  }
-                  onClick={() => {
-                    setResponsibleUserId(implementation.responsible?.id ?? "");
-                    setDrawer("responsible");
-                  }}
-                />
-              ) : null}
-              {canReceiveAsAssignedUser ? (
-                <Button
-                  text="Confirmar recebimento"
-                  disabled={busy}
-                  onClick={() => void receiveImplementation()}
-                />
-              ) : null}
-              {canReceiveAsOverride ? (
-                <Button
-                  variant="outline"
-                  text="Confirmar recebimento excepcional"
-                  onClick={() => {
-                    setReceiptReason("");
-                    setDrawer("receiveOverride");
-                  }}
-                />
-              ) : null}
-            </div>
-          }
-        >
-          <InfoCardGrid className={styles.facts}>
+        <InfoCardGrid quantity={2}>
+          <Card
+            title="Dados principais"
+            display="grid"
+            actions={
+              <div className={styles.headerActions}>
+                {canAssignResponsible &&
+                lifecycle.operations.ASSIGN_RESPONSIBLE.allowed ? (
+                  <Button
+                    variant="outline"
+                    text={
+                      implementation.responsible
+                        ? "Reatribuir responsável"
+                        : "Atribuir responsável"
+                    }
+                    onClick={() => {
+                      setResponsibleUserId(
+                        implementation.responsible?.id ?? "",
+                      );
+                      setDrawer("responsible");
+                    }}
+                  />
+                ) : null}
+                {canReceiveAsAssignedUser ? (
+                  <Button
+                    text="Confirmar recebimento"
+                    disabled={busy}
+                    onClick={() => void receiveImplementation()}
+                  />
+                ) : null}
+                {canReceiveAsOverride ? (
+                  <Button
+                    variant="outline"
+                    text="Confirmar recebimento excepcional"
+                    onClick={() => {
+                      setReceiptReason("");
+                      setDrawer("receiveOverride");
+                    }}
+                  />
+                ) : null}
+              </div>
+            }
+          >
             <InfoField
               label="Cliente"
               value={implementation.captured.companyTradeName}
@@ -719,14 +740,8 @@ export default function ImplementationDetailsPage({
             {location ? (
               <InfoField label="Localização" value={location} />
             ) : null}
-            <InfoField
-              label="Provedor no início"
-              value={implementation.captured.initialProvider?.name}
-            />
-            <InfoField
-              label="Template"
-              value={implementation.template?.name}
-            />
+
+            <InfoField label="Template" value={implementation.template?.name} />
             <InfoField
               label="Responsável"
               value={implementation.responsible?.name ?? "Não atribuído"}
@@ -745,33 +760,33 @@ export default function ImplementationDetailsPage({
                 value={implementation.receivedBy.name ?? "Usuário"}
               />
             ) : null}
-          </InfoCardGrid>
-        </Card>
+          </Card>
 
-        <Card
-          title="Prazos"
-          icon={<CalendarBlank size={20} />}
-          display="default"
-          actions={
-            hasPermission(PERMISSIONS.IMPLEMENTATIONS_UPDATE) &&
-            planningAvailable &&
-            lifecycle.operations.REVISE_FORECAST.allowed ? (
-              <Button
-                variant="outline"
-                text="Revisar previsão"
-                onClick={() => {
-                  setForecastDate(
-                    implementation.currentExpectedCompletionAt?.slice(0, 10) ??
-                      "",
-                  );
-                  setForecastReason("");
-                  setDrawer("forecast");
-                }}
-              />
-            ) : undefined
-          }
-        >
-          <InfoCardGrid className={styles.deadlines}>
+          <Card
+            title="Prazos"
+            icon={<CalendarBlank size={20} />}
+            display="default"
+            actions={
+              hasPermission(PERMISSIONS.IMPLEMENTATIONS_UPDATE) &&
+              planningAvailable &&
+              lifecycle.operations.REVISE_FORECAST.allowed ? (
+                <Button
+                  variant="outline"
+                  text="Revisar previsão"
+                  onClick={() => {
+                    setForecastDate(
+                      implementation.currentExpectedCompletionAt?.slice(
+                        0,
+                        10,
+                      ) ?? "",
+                    );
+                    setForecastReason("");
+                    setDrawer("forecast");
+                  }}
+                />
+              ) : undefined
+            }
+          >
             <InfoField
               label="Data de início"
               value={formatDate(implementation.startedAt)}
@@ -790,9 +805,8 @@ export default function ImplementationDetailsPage({
               label="Conclusão efetiva"
               value={formatDate(implementation.completedAt)}
             />
-          </InfoCardGrid>
-        </Card>
-
+          </Card>
+        </InfoCardGrid>
         {implementation.commercialNotes ? (
           <Card title="Observações comerciais">
             <p>{implementation.commercialNotes}</p>
@@ -869,7 +883,11 @@ export default function ImplementationDetailsPage({
                       />
                     ) : null}
                     {implementation.stages.length ? (
-                      <Button variant="outline" text="Ver etapas e atividades" onClick={() => setTab("work")} />
+                      <Button
+                        variant="outline"
+                        text="Ver etapas e atividades"
+                        onClick={() => setTab("work")}
+                      />
                     ) : null}
                   </div>
                 }
@@ -894,7 +912,10 @@ export default function ImplementationDetailsPage({
                     description="Adicione uma etapa para organizar as atividades desta implantação."
                     action={
                       canManageStagesNow
-                        ? { label: "Criar primeira etapa", onClick: () => openStageDrawer(null) }
+                        ? {
+                            label: "Criar primeira etapa",
+                            onClick: () => openStageDrawer(null),
+                          }
                         : undefined
                     }
                   />
@@ -914,7 +935,9 @@ export default function ImplementationDetailsPage({
               >
                 <HistoryTimeline
                   label="Últimas atualizações"
-                  items={recentHistory.items.map((event) => implementationEventToTimelineItem(event))}
+                  items={recentHistory.items.map((event) =>
+                    implementationEventToTimelineItem(event),
+                  )}
                   isLoading={recentHistory.isLoading}
                   isError={recentHistory.isError}
                   onRetry={recentHistory.retry}
@@ -954,8 +977,13 @@ export default function ImplementationDetailsPage({
                   : "O planejamento e a execução serão liberados após a confirmação de recebimento."}
               </p>
             ) : null}
-            {canCompleteImplementation && implementation.status === "IN_PROGRESS" && !completionAction.allowed && completionAction.reason ? (
-              <p className={styles.lifecycleNotice}>Para concluir a implantação: {completionAction.reason}</p>
+            {canCompleteImplementation &&
+            implementation.status === "IN_PROGRESS" &&
+            !completionAction.allowed &&
+            completionAction.reason ? (
+              <p className={styles.lifecycleNotice}>
+                Para concluir a implantação: {completionAction.reason}
+              </p>
             ) : null}
             <ImplementationWorkspace
               stages={implementation.stages}
@@ -971,7 +999,9 @@ export default function ImplementationDetailsPage({
               }}
               onAddStage={() => openStageDrawer(null)}
               onEditStage={(stage) => openStageDrawer(stage)}
-              onDeleteStage={(stage) => setConfirmation({ kind: "stage", stage })}
+              onDeleteStage={(stage) =>
+                setConfirmation({ kind: "stage", stage })
+              }
               onAddActivity={openActivityDrawer}
               onEditActivity={openEditActivity}
               onPlanActivity={(activity) => setPlanningActivityId(activity.id)}
@@ -989,13 +1019,43 @@ export default function ImplementationDetailsPage({
           </div>
         ) : null}
 
+        {tab === "dailyReports" ? (
+          <div
+            role="tabpanel"
+            id="panel-dailyReports"
+            aria-labelledby="tab-dailyReports"
+          >
+            {canAccessDailyReports ? (
+              <ImplementationDailyReports
+                implementationId={id}
+                canOpen={lifecycle.operations.DAILY_REPORT?.allowed ?? false}
+              />
+            ) : (
+              <PageState
+                type="forbidden"
+                title="Sem acesso ao Diário de Obra"
+              />
+            )}
+          </div>
+        ) : null}
+
         {tab === "documents" ? (
-          <div role="tabpanel" id="panel-documents" aria-labelledby="tab-documents">
+          <div
+            role="tabpanel"
+            id="panel-documents"
+            aria-labelledby="tab-documents"
+          >
             <ImplementationDocuments
               implementationId={id}
               canManage={canManageImplementationDocuments}
-              canUpload={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_UPLOAD.allowed}
-              canDelete={canManageImplementationDocuments && lifecycle.operations.DOCUMENT_DELETE.allowed}
+              canUpload={
+                canManageImplementationDocuments &&
+                lifecycle.operations.DOCUMENT_UPLOAD.allowed
+              }
+              canDelete={
+                canManageImplementationDocuments &&
+                lifecycle.operations.DOCUMENT_DELETE.allowed
+              }
             />
           </div>
         ) : null}
@@ -1010,7 +1070,9 @@ export default function ImplementationDetailsPage({
             >
               <HistoryTimeline
                 label="Histórico da implantação"
-                items={history.items.map((event) => implementationEventToTimelineItem(event))}
+                items={history.items.map((event) =>
+                  implementationEventToTimelineItem(event),
+                )}
                 isLoading={history.isLoading}
                 isError={history.isError}
                 onRetry={history.retry}
@@ -1055,18 +1117,19 @@ export default function ImplementationDetailsPage({
                     : drawer === "cancel"
                       ? "Cancelar implantação"
                       : drawer === "responsible"
-                    ? "Atribuir responsável"
-                    : drawer === "receiveOverride"
-                      ? "Confirmar recebimento"
-                      : drawer === "forecast"
-                        ? "Salvar previsão"
-                        : drawer === "link"
-                          ? "Vincular"
-                          : drawer === "stage" || drawer === "editStage"
-                            ? "Salvar etapa"
-                            : drawer === "activity" || drawer === "editActivity"
-                              ? "Salvar atividade"
-                              : "Salvar"
+                        ? "Atribuir responsável"
+                        : drawer === "receiveOverride"
+                          ? "Confirmar recebimento"
+                          : drawer === "forecast"
+                            ? "Salvar previsão"
+                            : drawer === "link"
+                              ? "Vincular"
+                              : drawer === "stage" || drawer === "editStage"
+                                ? "Salvar etapa"
+                                : drawer === "activity" ||
+                                    drawer === "editActivity"
+                                  ? "Salvar atividade"
+                                  : "Salvar"
               }
               loading={busy}
               disabled={
@@ -1088,18 +1151,19 @@ export default function ImplementationDetailsPage({
                   : drawer === "cancel"
                     ? cancelImplementation
                     : drawer === "implementation"
-                  ? saveImplementation
-                  : drawer === "responsible"
-                    ? saveResponsible
-                    : drawer === "receiveOverride"
-                      ? () => receiveImplementation(receiptReason.trim())
-                      : drawer === "forecast"
-                        ? saveForecast
-                        : drawer === "stage" || drawer === "editStage"
-                          ? saveStage
-                          : drawer === "activity" || drawer === "editActivity"
-                            ? saveActivity
-                            : linkActivity
+                      ? saveImplementation
+                      : drawer === "responsible"
+                        ? saveResponsible
+                        : drawer === "receiveOverride"
+                          ? () => receiveImplementation(receiptReason.trim())
+                          : drawer === "forecast"
+                            ? saveForecast
+                            : drawer === "stage" || drawer === "editStage"
+                              ? saveStage
+                              : drawer === "activity" ||
+                                  drawer === "editActivity"
+                                ? saveActivity
+                                : linkActivity
               }
             />
           </div>
@@ -1108,17 +1172,19 @@ export default function ImplementationDetailsPage({
         {drawer === "complete" ? (
           <FormSection isContentGrid={false}>
             <p className={styles.lifecycleNotice}>
-              A implantação será marcada como concluída com a data e hora atuais, e as etapas
-              ainda abertas serão encerradas. Depois disso, etapas, atividades, previsão e
-              dados não poderão mais ser alterados. Esta ação não pode ser desfeita pela plataforma.
+              A implantação será marcada como concluída com a data e hora
+              atuais, e as etapas ainda abertas serão encerradas. Depois disso,
+              etapas, atividades, previsão e dados não poderão mais ser
+              alterados. Esta ação não pode ser desfeita pela plataforma.
             </p>
           </FormSection>
         ) : null}
         {drawer === "cancel" ? (
           <FormSection isContentGrid={false}>
             <p className={styles.lifecycleNotice}>
-              A implantação será cancelada e não poderá ser reativada pela plataforma. As
-              atividades deixam de poder ser iniciadas ou concluídas; o histórico continua disponível.
+              A implantação será cancelada e não poderá ser reativada pela
+              plataforma. As atividades deixam de poder ser iniciadas ou
+              concluídas; o histórico continua disponível.
             </p>
             <Textarea
               label="Motivo do cancelamento (opcional)"
@@ -1154,7 +1220,9 @@ export default function ImplementationDetailsPage({
             <dl className={styles.readOnlyFacts}>
               <div>
                 <dt>Cliente</dt>
-                <dd>{implementation.captured.companyTradeName ?? "Não informado"}</dd>
+                <dd>
+                  {implementation.captured.companyTradeName ?? "Não informado"}
+                </dd>
               </div>
               <div>
                 <dt>Unidade</dt>
@@ -1166,8 +1234,9 @@ export default function ImplementationDetailsPage({
               </div>
             </dl>
             <p className={styles.drawerNote}>
-              Cliente e unidade são copiados para a implantação e para as atividades no cadastro, por isso
-              não são alterados aqui. O status muda pelos fluxos de atribuição, recebimento, conclusão e
+              Cliente e unidade são copiados para a implantação e para as
+              atividades no cadastro, por isso não são alterados aqui. O status
+              muda pelos fluxos de atribuição, recebimento, conclusão e
               cancelamento.
             </p>
           </FormSection>
@@ -1200,9 +1269,10 @@ export default function ImplementationDetailsPage({
               onChange={setForecastDate}
             />
             <p className={styles.drawerNote}>
-              A previsão original continua registrada. A data de início não é corrigida aqui: hoje ela
-              marca o cadastro da implantação, e o início operacional é a confirmação de recebimento
-              ({formatDateTime(implementation.receivedAt)}).
+              A previsão original continua registrada. A data de início não é
+              corrigida aqui: hoje ela marca o cadastro da implantação, e o
+              início operacional é a confirmação de recebimento (
+              {formatDateTime(implementation.receivedAt)}).
             </p>
             <Textarea
               label="Justificativa da revisão"
@@ -1313,7 +1383,9 @@ export default function ImplementationDetailsPage({
 
       <ActivityPlanningDrawer
         implementationId={id}
-        activity={canPlanActivities && planningAvailable ? planningActivity : null}
+        activity={
+          canPlanActivities && planningAvailable ? planningActivity : null
+        }
         activities={activities}
         onClose={() => setPlanningActivityId(null)}
       />

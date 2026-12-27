@@ -1,8 +1,12 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--quantity), minmax(0, 1fr));
   gap: 24px;
   align-items: stretch;
+}
+
+:root {
+  --quantity: 3;
 }
 
 @media (max-width: 1024px) {

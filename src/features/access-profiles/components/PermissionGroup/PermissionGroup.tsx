@@ -24,6 +24,7 @@ const MODULE_LABELS: Record<string, string> = {
   UNITS: "Usinas",
   IMPLEMENTATIONS: "Implantações",
   ACTIVITIES: "Atividades",
+  DAILY_REPORTS: "Diário de Obra",
   PROVIDERS: "Provedores",
   TECHNICIANS: "Técnicos",
   OCCURRENCES: "Ocorrências",

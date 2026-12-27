@@ -9,6 +9,7 @@ const ROUTES: Record<string, { path: string; action: string }> = {
   IMPLEMENTATION: { path: "/implementations", action: "Abrir implantação" },
   ACTIVITY: { path: "/activities", action: "Abrir atividade" },
   TICKET: { path: "/tickets", action: "Abrir chamado" },
+  DAILY_REPORT: { path: "/daily-reports", action: "Abrir diário de obra" },
 };
 
 const SAFE_ID = /^[0-9a-f-]{36}$/i;

@@ -21,6 +21,7 @@ import {
   List,
   Bell,
   MapTrifold,
+  Notebook,
   type Icon,
 } from "@phosphor-icons/react";
 import styles from "./Sidebar.module.css";
@@ -46,7 +47,8 @@ export default function Sidebar({
   const canAccessNotifications =
     hasPermission(PERMISSIONS.IMPLEMENTATIONS) ||
     hasPermission(PERMISSIONS.ACTIVITIES) ||
-    hasPermission(PERMISSIONS.OCCURRENCES);
+    hasPermission(PERMISSIONS.OCCURRENCES) ||
+    hasPermission(PERMISSIONS.DAILY_REPORTS);
   // Uma única consulta compartilhada (mesma chave na página de notificações).
   // Atualiza a cada 60 s só com a aba visível e ao voltar para a aba.
   const notificationsCountQuery = useQuery({
@@ -74,6 +76,7 @@ export default function Sidebar({
       items: [
         { label: "Implantações", href: "/implementations", Icon: Clipboard, visible: hasPermission(PERMISSIONS.IMPLEMENTATIONS) },
         { label: "Atividades", href: "/activities", Icon: ClipboardText, visible: hasPermission(PERMISSIONS.ACTIVITIES) },
+        { label: "Diário de Obra", href: "/daily-reports", Icon: Notebook, visible: hasPermission(PERMISSIONS.DAILY_REPORTS) },
         { label: "Chamados", href: "/tickets", Icon: Headset, visible: hasPermission(PERMISSIONS.OCCURRENCES) },
         // Mesma permissão do endpoint /operational-map.
         { label: "Mapa operacional", href: "/map", Icon: MapTrifold, visible: hasPermission(PERMISSIONS.UNITS) },

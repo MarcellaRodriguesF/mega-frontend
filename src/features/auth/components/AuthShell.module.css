@@ -1,0 +1,374 @@
+/* Páginas públicas de acesso: paleta clara da MEGA nos dois temas (a logo
+   oficial pede fundo claro), aplicada também aos componentes compartilhados. */
+.page {
+  color-scheme: light;
+  --color-text: color-mix(in srgb, var(--color-brand-black) 86%, var(--color-brand-dark));
+  --color-text-secondary: color-mix(in srgb, var(--color-text) 66%, transparent);
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-input-background: #ffffff;
+  --color-border: color-mix(in srgb, var(--color-brand-dark) 16%, transparent);
+  --color-muted-surface: color-mix(in srgb, var(--color-brand-dark) 5%, var(--color-brand-white));
+  --color-primary: var(--color-brand-primary);
+  --color-primary-hover: var(--color-brand-dark);
+  --color-primary-active: var(--color-brand-dark);
+  --color-on-primary: var(--color-brand-white);
+  --color-error: #b42318;
+  --color-focus-ring: color-mix(in srgb, var(--color-brand-support) 35%, transparent);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(420px, 0.95fr);
+  min-height: 100dvh;
+  background: #ffffff;
+  color: var(--color-text);
+}
+
+/* Área institucional ----------------------------------------------- */
+
+.brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+  overflow: hidden;
+  padding: clamp(32px, 5vw, 64px);
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--color-brand-support) 22%, transparent) 0%, transparent 60%),
+    linear-gradient(160deg, #f3faf5 0%, #e6f3ea 55%, #dcefe2 100%);
+  border-right: 1px solid color-mix(in srgb, var(--color-brand-dark) 8%, transparent);
+}
+
+.logoLink {
+  display: inline-flex;
+  width: fit-content;
+  border-radius: var(--radius-md);
+}
+
+.logoLink:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+.logo {
+  width: clamp(150px, 14vw, 190px);
+  height: auto;
+}
+
+.brandBody {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  max-width: 520px;
+  margin-top: auto;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--color-brand-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.headline {
+  margin: 0;
+  color: var(--color-brand-dark);
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.highlights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: var(--spacing-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: color-mix(in srgb, var(--color-brand-dark) 82%, transparent);
+  font-size: var(--font-size-base);
+}
+
+.highlights li {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.highlightIcon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(5 50 41 / 8%), 0 0 0 1px rgb(5 50 41 / 6%);
+  color: var(--color-brand-primary);
+}
+
+.art {
+  position: relative;
+  width: min(560px, 100%);
+  height: auto;
+  margin-top: auto;
+  align-self: flex-end;
+}
+
+.footnote {
+  margin: 0;
+  color: color-mix(in srgb, var(--color-brand-dark) 55%, transparent);
+  font-size: var(--font-size-xs);
+}
+
+/* Área do formulário ------------------------------------------------ */
+
+.panel {
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 5vw, 64px);
+  background:
+    radial-gradient(90% 60% at 50% 0%, color-mix(in srgb, var(--color-brand-support) 7%, transparent) 0%, transparent 70%),
+    #ffffff;
+}
+
+.card {
+  width: min(420px, 100%);
+}
+
+/* Conteúdo das páginas (título, textos, ações) ---------------------- */
+
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: clamp(26px, 2.6vw, 32px);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: var(--spacing-2) 0 var(--spacing-6);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+  line-height: 1.55;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.form button[type="submit"] {
+  width: 100%;
+  min-height: 46px;
+  margin-top: var(--spacing-1);
+}
+
+.helpText {
+  margin: var(--spacing-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.link {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-5);
+}
+
+/* Avisos (sucesso, erro, informação) com ícone e texto: nunca só cor. */
+.notice {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--spacing-3);
+  align-items: start;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-muted-surface);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.notice strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-text);
+}
+
+.notice p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.noticeError {
+  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+  background: color-mix(in srgb, var(--color-error) 6%, #ffffff);
+}
+
+.noticeError svg {
+  color: var(--color-error);
+}
+
+.noticeSuccess {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--color-brand-support) 12%, #ffffff);
+}
+
+.noticeSuccess svg {
+  color: var(--color-brand-primary);
+}
+
+.requirements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-md);
+  background: var(--color-muted-surface);
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.requirements li {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  color: var(--color-text-secondary);
+}
+
+.requirementMet {
+  color: var(--color-brand-primary) !important;
+  font-weight: var(--font-weight-medium);
+}
+
+.stateIcon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin-bottom: var(--spacing-4);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-brand-support) 16%, #ffffff);
+  color: var(--color-brand-primary);
+}
+
+.stateIconError {
+  background: color-mix(in srgb, var(--color-error) 9%, #ffffff);
+  color: var(--color-error);
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.fullWidth button,
+.fullWidth a {
+  width: 100%;
+}
+
+/* Responsivo -------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .page {
+    grid-template-columns: minmax(0, 0.9fr) minmax(400px, 1fr);
+  }
+
+  .highlights {
+    display: none;
+  }
+}
+
+/* Tablet vertical e celular: formulário primeiro; marca vira cabeçalho. */
+@media (max-width: 860px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .brand {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4) var(--spacing-5);
+    border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-brand-dark) 8%, transparent);
+  }
+
+  .brandBody,
+  .art,
+  .footnote {
+    display: none;
+  }
+
+  .logo {
+    width: 128px;
+  }
+
+  .panel {
+    place-items: start center;
+    padding: var(--spacing-6) var(--spacing-5) var(--spacing-8, 40px);
+  }
+}
+
+/* Tablet em pé: formulário centralizado, em cartão. */
+@media (min-width: 600px) and (max-width: 860px) {
+  .panel {
+    place-items: center;
+    padding: var(--spacing-6);
+    background:
+      radial-gradient(80% 50% at 50% 30%, color-mix(in srgb, var(--color-brand-support) 10%, transparent) 0%, transparent 70%),
+      #ffffff;
+  }
+
+  .card {
+    width: min(480px, 100%);
+    padding: 40px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: #ffffff;
+    box-shadow: 0 12px 32px rgb(5 50 41 / 8%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    transition: none !important;
+  }
+}

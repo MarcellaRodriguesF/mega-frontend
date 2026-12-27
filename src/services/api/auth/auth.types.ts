@@ -19,6 +19,14 @@ export interface ApiErrorResponse {
 export interface LoginRequest {
   email: string;
   password: string;
+  /** "Manter conectado": sem ele, a sessão termina ao fechar o navegador. */
+  remember?: boolean;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+  passwordConfirmation: string;
 }
 
 export interface AuthUser {

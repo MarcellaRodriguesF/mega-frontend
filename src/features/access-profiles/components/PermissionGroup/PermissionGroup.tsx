@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { Permission } from "@/services/api/access-profiles/access-profiles.types";
 
 import styles from "./PermissionGroup.module.css";
+import { normalizeAccessBundle } from "@/features/access-profiles/access-bundle";
 
 interface PermissionGroupProps {
   permissions: Permission[];
@@ -76,17 +77,19 @@ export default function PermissionGroup({
   const [expandedModules, setExpandedModules] = useState<string[]>([]);
 
   const selectedSet = useMemo(() => new Set(selectedCodes), [selectedCodes]);
+  // Gestão de acessos é um pacote: a tela marca/desmarca as três juntas.
+  const emit = (next: string[]) => onChange(normalizeAccessBundle(selectedCodes, next));
 
   const modules = useMemo<PermissionModule[]>(() => {
     const grouped = permissions.reduce<Record<string, Permission[]>>(
       (accumulator, permission) => {
-        const module = permission.module || "OTHER";
+        const moduleKey = permission.module || "OTHER";
 
-        if (!accumulator[module]) {
-          accumulator[module] = [];
+        if (!accumulator[moduleKey]) {
+          accumulator[moduleKey] = [];
         }
 
-        accumulator[module].push(permission);
+        accumulator[moduleKey].push(permission);
 
         return accumulator;
       },
@@ -121,20 +124,20 @@ export default function PermissionGroup({
     const allSelected = moduleCodes.every((code) => selectedSet.has(code));
 
     if (allSelected) {
-      onChange(selectedCodes.filter((code) => !moduleCodes.includes(code)));
+      emit(selectedCodes.filter((code) => !moduleCodes.includes(code)));
       return;
     }
 
-    onChange(Array.from(new Set([...selectedCodes, ...moduleCodes])));
+    emit(Array.from(new Set([...selectedCodes, ...moduleCodes])));
   }
 
   function togglePermission(permissionCode: string) {
     if (selectedSet.has(permissionCode)) {
-      onChange(selectedCodes.filter((code) => code !== permissionCode));
+      emit(selectedCodes.filter((code) => code !== permissionCode));
       return;
     }
 
-    onChange([...selectedCodes, permissionCode]);
+    emit([...selectedCodes, permissionCode]);
   }
 
   function clearSelection() {
@@ -146,7 +149,8 @@ export default function PermissionGroup({
       <div className={styles.summary}>
         <span>
           <strong>{totalSelected}</strong> de {totalPermissions} permissões
-          selecionadas
+          selecionadas. Gestão de usuários, de perfis e auditoria são concedidas
+          juntas, só a perfis administradores
         </span>
 
         <button

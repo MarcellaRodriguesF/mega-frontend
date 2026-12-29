@@ -14,7 +14,7 @@ import { useToast } from "@/contexts/ToastContext";
 
 import { providerContactsApi } from "@/services/api/provider-contacts/provider-contacts.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import type { ProviderContactFormData } from "@/features/providers/schemas/provider-contact.schema";
 import type { ProviderContact } from "@/services/api/providers/providers.types";
@@ -61,7 +61,7 @@ export default function ProviderGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível cadastrar o contato. Tente novamente.";
 
       toast.error(message, {
@@ -103,7 +103,7 @@ export default function ProviderGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o contato. Tente novamente.";
 
       toast.error(message, {
@@ -143,7 +143,7 @@ export default function ProviderGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o contato. Tente novamente.";
 
       toast.error(message, {

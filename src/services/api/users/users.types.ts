@@ -1,4 +1,5 @@
 import { UserStatus } from "@/constants/enums/users/user-status-record.enum";
+import type { ProfessionalFunctionRef } from "../professional-functions/professional-functions.types";
 
 export interface AccessProfile {
   id: string;
@@ -17,6 +18,8 @@ export interface User {
   createdAt: string;
   updatedAt: string;
   accessProfile: AccessProfile;
+  professionalFunctionId: string | null;
+  professionalFunction: ProfessionalFunctionRef | null;
 }
 
 export interface CreateUserRequest {
@@ -24,6 +27,7 @@ export interface CreateUserRequest {
   name: string;
   password: string;
   accessProfileId: string;
+  professionalFunctionId?: string | null;
 }
 
 export interface UpdateUserRequest {
@@ -32,6 +36,7 @@ export interface UpdateUserRequest {
   password?: string;
   accessProfileId?: string;
   status?: UserStatus;
+  professionalFunctionId?: string | null;
 }
 
 export interface UserResponse {

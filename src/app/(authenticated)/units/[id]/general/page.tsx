@@ -32,7 +32,7 @@ import { useDrawer } from "@/hooks/useDrawer";
 import { useToast } from "@/contexts/ToastContext";
 import { unitsApi } from "@/services/api/units/units.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import type { UnitFormData } from "@/features/units/schemas/unit-form.schema";
 
 export default function UnitGeneralPage() {
@@ -72,7 +72,7 @@ export default function UnitGeneralPage() {
           } catch (error) {
             const message =
               error instanceof ApiError
-                ? getApiErrorMessage(error.code, error.message)
+                ? describeApiError(error)
                 : "Não foi possível atualizar a unidade. Tente novamente.";
 
             toast.error(message, {

@@ -23,10 +23,13 @@ interface DocumentTableProps {
   unitOptions?: TableFilterOption[];
   onView: (document: DocumentTableItem) => void;
   onDownload: (document: DocumentTableItem) => void;
-  onEdit: (document: DocumentTableItem) => void;
+  /** Sem `onEdit`, a ação de editar não é exibida (ex.: anexos de chamado). */
+  onEdit?: (document: DocumentTableItem) => void;
   /** Opcional: sem ele, a ação de remover não aparece. */
   onDelete?: (document: DocumentTableItem) => void;
   canManage?: boolean;
+  /** Permissão de remoção por linha (ex.: só quem anexou); padrão: todas. */
+  canDeleteRow?: (document: DocumentTableItem) => boolean;
   /** Coluna Unidade (documentos de empresa). Implantações não têm unidade por documento. */
   showUnit?: boolean;
   /** Rótulo da coluna/filtro de tipo (ex.: "Categoria"). */
@@ -64,6 +67,7 @@ export default function DocumentTable({
   onEdit,
   onDelete,
   canManage = true,
+  canDeleteRow,
   showUnit = true,
   typeLabel = "Tipo",
 }: DocumentTableProps) {
@@ -198,13 +202,13 @@ export default function DocumentTable({
               label={`Baixar ${document.name}`}
               onClick={() => onDownload(document)}
             />
-            {canManage ? <IconButton
+            {canManage && onEdit ? <IconButton
               action="edit"
               size="sm"
               label={`Editar ${document.name}`}
               onClick={() => onEdit(document)}
             /> : null}
-            {canManage && onDelete ? <IconButton
+            {canManage && onDelete && (canDeleteRow?.(document) ?? true) ? <IconButton
               action="delete"
               size="sm"
               label={`Excluir ${document.name}`}

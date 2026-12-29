@@ -47,6 +47,10 @@ export const unitConnectivityFormSchema = z.object({
       "Informe um endereço IP válido.",
     ),
 
+  // O backend exige IP válido para ligar (MONITORING_REQUIRES_IP); considera
+  // também o IP WAN, que este formulário não edita, por isso a regra fica lá.
+  monitoringEnabled: z.boolean(),
+
   observations: z.string().trim(),
 });
 
@@ -62,6 +66,7 @@ export const UNIT_CONNECTIVITY_FORM_FIELDS = [
   "providerId",
   "technology",
   "publicIp",
+  "monitoringEnabled",
   "observations",
 ] as const;
 

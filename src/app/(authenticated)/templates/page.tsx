@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { templatesApi } from "@/services/api/templates/templates.api";
 import NamedItemDrawer from "@/features/templates/components/NamedItemDrawer/NamedItemDrawer";
 import TemplateList from "@/features/templates/components/TemplateList/TemplateList";
@@ -58,7 +58,7 @@ export default function TemplatesPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível cadastrar o template.";
       toast.error(message);
       throw error;

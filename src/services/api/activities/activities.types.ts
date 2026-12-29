@@ -22,6 +22,8 @@ export interface ActivityPerson {
   assignmentId: string;
   userId: string;
   userName: string;
+  /** Função profissional atual (somente exibição). */
+  professionalFunction?: string | null;
 }
 
 export interface ActivityDependencyRef {
@@ -146,12 +148,16 @@ export interface ActivityDetail extends ImplementationActivity, ActivityDerived 
   stage: { id: string; name: string } | null;
   placements: ActivityPlacement[];
   referenceDate: string;
+  /** Autoria da execução (data e hora em startedAt/completedAt). */
+  startedBy?: { id: string; name: string } | null;
+  completedBy?: { id: string; name: string } | null;
 }
 
 export interface AssignableUser {
   id: string;
   name: string | null;
   email: string;
+  professionalFunction?: { name: string } | null;
 }
 
 export interface CreateActivityRequest {

@@ -13,6 +13,7 @@ import {
 } from "@/features/providers/schemas/provider-contact.schema";
 
 import styles from "./ProviderContactForm.module.css";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface ProviderContactFormProps {
   onSubmit: (data: ProviderContactFormData) => void | Promise<void>;
@@ -25,7 +26,7 @@ export default function ProviderContactForm({
   isLoading = false,
   initialData,
 }: ProviderContactFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     formState: { errors },
@@ -38,7 +39,7 @@ export default function ProviderContactForm({
     <form
       id="provider-contact-form"
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection>

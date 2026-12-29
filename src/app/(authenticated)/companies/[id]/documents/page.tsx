@@ -17,7 +17,7 @@ import { useDrawer } from "@/hooks/useDrawer";
 import { useToast } from "@/contexts/ToastContext";
 
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { companyDocumentsApi } from "@/services/api/documents/company-documents.api";
 import { unitsApi } from "@/services/api/units/units.api";
 
@@ -81,7 +81,7 @@ export default function CompanyDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível cadastrar o documento. Tente novamente.";
 
       toast.error(message, {
@@ -106,7 +106,7 @@ export default function CompanyDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o documento. Tente novamente.";
 
       toast.error(message, {
@@ -128,7 +128,7 @@ export default function CompanyDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o documento. Tente novamente.";
 
       toast.error(message, {
@@ -192,7 +192,7 @@ export default function CompanyDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : error instanceof Error
             ? error.message
             : "Não foi possível visualizar o documento.";
@@ -209,7 +209,7 @@ export default function CompanyDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível baixar o documento.";
 
       toast.error(message, {

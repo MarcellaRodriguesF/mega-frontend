@@ -10,7 +10,7 @@ import CompanyDrawer from "@/features/companies/components/CompanyDrawer/Company
 
 import { companiesApi } from "@/services/api/companies/companies.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import type { Company } from "@/services/api/companies/companies.types";
 import type { CompanyFormData } from "@/features/companies/schemas/company-form.schema";
@@ -112,7 +112,7 @@ export default function CompanyDetailsLayout({
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar a empresa. Tente novamente.";
 
       toast.error(message, {
@@ -139,7 +139,7 @@ export default function CompanyDetailsLayout({
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir a empresa. Tente novamente.";
 
       toast.error(message, {

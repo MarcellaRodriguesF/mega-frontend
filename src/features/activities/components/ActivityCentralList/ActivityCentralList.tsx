@@ -1,5 +1,6 @@
 "use client";
 
+import { withProfessionalFunction } from "@/features/users/professional-function-label";
 import Link from "next/link";
 
 import DataTable from "@/components/ui/DataTable/DataTable";
@@ -144,11 +145,11 @@ export default function ActivityCentralList({
               <div className={styles.stack}>
                 <span>
                   {item.executors.length
-                    ? item.executors.map((person) => person.userName).join(", ")
+                    ? item.executors.map((person) => withProfessionalFunction(person.userName, person.professionalFunction)).join(", ")
                     : "Sem executor"}
                 </span>
                 <span className={styles.muted}>
-                  Supervisor: {item.supervisor?.userName ?? "não atribuído"}
+                  Supervisor: {item.supervisor ? withProfessionalFunction(item.supervisor.userName, item.supervisor.professionalFunction) : "não atribuído"}
                 </span>
               </div>
             ),

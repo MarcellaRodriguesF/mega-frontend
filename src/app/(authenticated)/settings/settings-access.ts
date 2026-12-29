@@ -23,6 +23,14 @@ export const SETTINGS_DESTINATIONS = [
     href: "/access-profiles",
     permissions: [PERMISSIONS.ACCESS_PROFILES],
   },
+  {
+    href: "/settings/professional-functions",
+    permissions: [PERMISSIONS.USERS],
+  },
+  {
+    href: "/settings/audit-logs",
+    permissions: [PERMISSIONS.AUDIT_LOGS],
+  },
 ] as const;
 
 export type SettingsDestination =

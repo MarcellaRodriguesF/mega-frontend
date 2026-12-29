@@ -61,7 +61,7 @@ export interface CatalogCompany {
   tradeName: string;
 }
 
-export interface ImplementationResponsibleCandidate { id: string; name: string; }
+export interface ImplementationResponsibleCandidate { id: string; name: string; professionalFunction?: string | null; }
 export type ImplementationResponsibleCandidatesResponse = ApiSuccess<ImplementationResponsibleCandidate[]>;
 
 export interface CatalogTemplate {

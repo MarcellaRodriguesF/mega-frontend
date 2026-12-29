@@ -12,7 +12,9 @@ import type {
   TicketStatus,
   TicketUnitOption,
   TicketWrite,
+  TicketAttachment,
 } from "./tickets.types";
+import { openDocumentPreview } from "../documents/document-files";
 
 function queryString(params: Record<string, string | number | undefined>) {
   const query = new URLSearchParams();
@@ -35,6 +37,20 @@ async function download(path: string, fallbackName: string) {
 }
 
 export const ticketsApi = {
+  attachments: (id: string) => apiClient.get<ApiSuccess<TicketAttachment[]>>(`/tickets/${id}/attachments`),
+  uploadAttachment: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiClient.post<ApiSuccess<TicketAttachment>>(`/tickets/${id}/attachments`, form);
+  },
+  deleteAttachment: (id: string, attachmentId: string) =>
+    apiClient.delete<ApiSuccess<null>>(`/tickets/${id}/attachments/${attachmentId}`),
+  downloadAttachment: (id: string, attachment: TicketAttachment) =>
+    download(`/tickets/${id}/attachments/${attachment.id}/file?disposition=attachment`, attachment.fileName),
+  async previewAttachment(id: string, attachment: TicketAttachment) {
+    const file = await apiClient.getBlob(`/tickets/${id}/attachments/${attachment.id}/file?disposition=inline`);
+    openDocumentPreview(file.blob, file.fileName || attachment.fileName);
+  },
   catalogs: () => apiClient.get<ApiSuccess<TicketCatalogs>>("/tickets/catalog"),
   units: (companyId: string) =>
     apiClient.get<ApiSuccess<TicketUnitOption[]>>(

@@ -20,6 +20,7 @@ import {
 
 import styles from "./ProviderDocumentForm.module.css";
 import FileUpload from "@/components/ui/FileUpload/FileUpload.tsx";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface ProviderDocumentFormProps {
   onSubmit: (data: ProviderDocumentFormData) => void | Promise<void>;
@@ -52,7 +53,7 @@ export default function ProviderDocumentForm({
   nameRequired = true,
   showFile = true,
 }: ProviderDocumentFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     setValue,
@@ -94,7 +95,7 @@ export default function ProviderDocumentForm({
     <form
       id="provider-document-form"
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection isContentGrid={false}>

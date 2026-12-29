@@ -14,6 +14,7 @@ import {
   PlusCircle,
   Trash,
   UploadSimple,
+  Paperclip,
 } from "@phosphor-icons/react";
 import Button from "@/components/ui/Button/Button";
 import Card from "@/components/ui/Card/Card";
@@ -43,6 +44,7 @@ import type {
   TicketStatus,
 } from "@/services/api/tickets/tickets.types";
 import styles from "./page.module.css";
+import TicketAttachments from "@/features/tickets/components/TicketAttachments/TicketAttachments";
 
 const statusLabel: Record<TicketStatus, string> = {
   OPEN: "Aberto",
@@ -134,6 +136,8 @@ const TICKET_EVENT_VISUALS: Record<string, { tone: HistoryTone; icon: ReactNode 
   TICKET_NOTE_ADDED: { tone: "neutral", icon: <ChatText size={14} /> },
   TICKET_DELETED: { tone: "danger", icon: <Trash size={14} /> },
   TICKET_UPDATED: { tone: "neutral", icon: <PencilSimple size={14} /> },
+  ATTACHMENT_ADDED: { tone: "info", icon: <Paperclip size={14} /> },
+  ATTACHMENT_REMOVED: { tone: "warning", icon: <Paperclip size={14} /> },
   default: { tone: "neutral", icon: <PencilSimple size={14} /> },
 };
 
@@ -172,6 +176,10 @@ function eventPresentation(event: TicketEvent) {
       return { title: "Atualização operacional", description: "registrou uma atualização." };
     case "TICKET_DELETED":
       return { title: "Chamado excluído", description: "excluiu o chamado." };
+    case "ATTACHMENT_ADDED":
+      return { title: "Anexo adicionado", description: event.description };
+    case "ATTACHMENT_REMOVED":
+      return { title: "Anexo removido", description: event.description };
     case "TICKET_UPDATED":
       return {
         title: "Chamado atualizado",
@@ -246,6 +254,7 @@ function eventValue(
 function eventChanges(event: TicketEvent, ticket: Ticket) {
   // A nota guarda o status vigente só como contexto: não é mudança.
   if (event.eventType === "TICKET_NOTE_ADDED") return [];
+  if (event.eventType.startsWith("ATTACHMENT_")) return [];
   const previous = event.previousValues ?? {};
   const next = event.newValues ?? {};
   const recordedNameFields: Record<string, string> = {
@@ -724,6 +733,8 @@ export default function TicketDetailsPage({
           </section>
         ) : null}
       </Card>
+
+      <TicketAttachments ticketId={id} canUpload={canEdit} />
 
       {canHistory ? (
         <Card title="Histórico do chamado" display="default">

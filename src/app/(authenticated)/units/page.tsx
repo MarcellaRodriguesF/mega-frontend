@@ -15,7 +15,7 @@ import { useDrawer } from "@/hooks/useDrawer";
 
 import { unitsApi } from "@/services/api/units/units.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import type { Unit } from "@/services/api/units/units.types";
 import type { UnitFormData } from "@/features/units/schemas/unit-form.schema";
@@ -33,7 +33,7 @@ export default function PlantsPage() {
     } catch (err) {
       const message =
         err instanceof ApiError
-          ? getApiErrorMessage(err.code, err.message)
+          ? describeApiError(err)
           : "Não foi possível carregar as usinas.";
 
       toast.error(message, {
@@ -57,7 +57,7 @@ export default function PlantsPage() {
 
         const message =
           err instanceof ApiError
-            ? getApiErrorMessage(err.code, err.message)
+            ? describeApiError(err)
             : "Não foi possível carregar as usinas.";
 
         toast.error(message, {
@@ -89,7 +89,7 @@ export default function PlantsPage() {
     } catch (err) {
       const message =
         err instanceof ApiError
-          ? getApiErrorMessage(err.code, err.message)
+          ? describeApiError(err)
           : "Não foi possível cadastrar a unidade. Tente novamente.";
 
       toast.error(message, {

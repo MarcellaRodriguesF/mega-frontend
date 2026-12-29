@@ -3,7 +3,9 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  ClockCounterClockwise,
   Headset,
+  IdentificationBadge,
   Info,
   ListChecks,
   ShieldCheck,
@@ -52,6 +54,18 @@ const cards = {
     description:
       "Gerencie perfis de acesso e configure as permissões de cada grupo de usuários.",
     Icon: ShieldCheck,
+  },
+  "/settings/professional-functions": {
+    title: "Funções profissionais",
+    description:
+      "Cadastre a atuação dos colaboradores (Engenheiro, Técnico...). Não altera permissões.",
+    Icon: IdentificationBadge,
+  },
+  "/settings/audit-logs": {
+    title: "Auditoria",
+    description:
+      "Consulte quem alterou usuários, perfis, permissões e cadastros, e quando.",
+    Icon: ClockCounterClockwise,
   },
 } satisfies Record<
   SettingsDestination,

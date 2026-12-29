@@ -1,5 +1,6 @@
 "use client";
 
+import { withProfessionalFunction } from "@/features/users/professional-function-label";
 import { Suspense, use, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -45,7 +46,7 @@ import { formatDateTime, formatPlannedDay } from "@/features/activities/activity
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import type { AssignmentRole } from "@/services/api/activities/activities.types";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 
 import styles from "./page.module.css";
@@ -57,7 +58,7 @@ const roleLabel = {
 
 function messageFrom(error: unknown, fallback: string) {
   return error instanceof ApiError
-    ? getApiErrorMessage(error.code, error.message)
+    ? describeApiError(error)
     : fallback;
 }
 
@@ -268,11 +269,14 @@ function ActivityDetailsContent({
             label="Executor"
             value={
               activity.executors.length
-                ? activity.executors.map((person) => person.userName).join(", ")
+                ? activity.executors.map((person) => withProfessionalFunction(person.userName, person.professionalFunction)).join(", ")
                 : "Não atribuído"
             }
           />
-          <InfoField label="Supervisor" value={activity.supervisor?.userName || "Não atribuído"} />
+          <InfoField
+            label="Supervisor"
+            value={activity.supervisor ? withProfessionalFunction(activity.supervisor.userName, activity.supervisor.professionalFunction) : "Não atribuído"}
+          />
         </InfoCardGrid>
       </Card>
 
@@ -301,8 +305,14 @@ function ActivityDetailsContent({
               />
             }
           />
-          <InfoField label="Iniciada em" value={formatDateTime(activity.startedAt) ?? "—"} />
-          <InfoField label="Concluída em" value={formatDateTime(activity.completedAt) ?? "—"} />
+          <InfoField
+            label="Iniciada em"
+            value={activity.startedAt ? `${formatDateTime(activity.startedAt)}${activity.startedBy ? ` por ${activity.startedBy.name}` : ""}` : "—"}
+          />
+          <InfoField
+            label="Concluída em"
+            value={activity.completedAt ? `${formatDateTime(activity.completedAt)}${activity.completedBy ? ` por ${activity.completedBy.name}` : ""}` : "—"}
+          />
         </InfoCardGrid>
         {activity.planningNotes ? <p className={styles.notes}>{activity.planningNotes}</p> : null}
       </Card>
@@ -394,7 +404,7 @@ function ActivityDetailsContent({
               value={userId}
               options={(usersQuery.data?.data ?? []).map((user) => ({
                 value: user.id,
-                label: user.name?.trim() || user.email,
+                label: withProfessionalFunction(user.name?.trim() || user.email, user.professionalFunction?.name),
               }))}
               onChange={(event) => setUserId(event.target.value)}
             />

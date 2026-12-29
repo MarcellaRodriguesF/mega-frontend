@@ -155,6 +155,11 @@ export default function UnitConnectivityCard({
               value={connectivity.publicIp || "Não informado"}
             />
 
+            <InfoField
+              label="Monitoramento"
+              value={connectivity.monitoringEnabled ? "Sim" : "Não"}
+            />
+
             <ContactActions
               phone={connectivity.provider?.phone}
               label="Telefone"

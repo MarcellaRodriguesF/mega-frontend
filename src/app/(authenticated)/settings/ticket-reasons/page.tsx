@@ -16,7 +16,7 @@ import { PERMISSIONS } from "@/constants/enums/permissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { ticketsApi } from "@/services/api/tickets/tickets.api";
 import type { TicketReason } from "@/services/api/tickets/tickets.types";
 import styles from "./page.module.css";
@@ -44,7 +44,7 @@ function errorMessage(error: unknown, fallback: string) {
     if (error.code === "TICKET_REASON_DUPLICATE") {
       return "Já existe um motivo com esse nome.";
     }
-    return getApiErrorMessage(error.code, error.message);
+    return describeApiError(error);
   }
   return fallback;
 }

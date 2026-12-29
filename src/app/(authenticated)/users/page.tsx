@@ -18,12 +18,13 @@ import type { User } from "@/services/api/users/users.types";
 
 import { usersApi } from "@/services/api/users/users.api";
 import { accessProfilesApi } from "@/services/api/access-profiles/access-profiles.api";
+import { professionalFunctionsApi, professionalFunctionsKeys } from "@/services/api/professional-functions/professional-functions.api";
 
 import { useToast } from "@/contexts/ToastContext";
 import { useDrawer } from "@/hooks/useDrawer";
 
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import UserDrawer from "@/features/users/components/UserDrawer/UserDrawer";
 
 export default function UsersPage() {
@@ -64,7 +65,7 @@ export default function UsersPage() {
         } else {
           const message =
             error instanceof ApiError
-              ? getApiErrorMessage(error.code, error.message)
+              ? describeApiError(error)
               : "Não foi possível carregar os usuários.";
           toast.error(message, { title: "Erro ao carregar usuários" });
         }
@@ -90,7 +91,7 @@ export default function UsersPage() {
         } else {
           const message =
             error instanceof ApiError
-              ? getApiErrorMessage(error.code, error.message)
+              ? describeApiError(error)
               : "Não foi possível carregar os perfis de acesso.";
           toast.error(message, { title: "Erro ao carregar perfis" });
         }
@@ -98,6 +99,14 @@ export default function UsersPage() {
       }
     },
   });
+  // Funções profissionais (todas: a desativada aparece para quem já a tem).
+  const functionsQuery = useQuery({
+    queryKey: professionalFunctionsKeys.list("ALL"),
+    enabled: canAccess && !isForbidden,
+    queryFn: async () => (await professionalFunctionsApi.list("ALL")).data,
+  });
+  const functions = functionsQuery.data ?? [];
+
   const users = usersQuery.data ?? [];
   const profiles = profilesQuery.data ?? [];
   const isListLoading = usersQuery.isFetching;
@@ -122,6 +131,7 @@ export default function UsersPage() {
         email: data.email,
         password: data.password,
         accessProfileId: data.accessProfileId,
+        ...(data.professionalFunctionId ? { professionalFunctionId: data.professionalFunctionId } : {}),
       });
 
       closeDrawer();
@@ -138,7 +148,7 @@ export default function UsersPage() {
       }
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : error instanceof Error
             ? error.message
             : "Não foi possível cadastrar o usuário.";
@@ -171,6 +181,9 @@ export default function UsersPage() {
           ? { accessProfileId: data.accessProfileId }
           : {}),
         status: data.status,
+        ...((data.professionalFunctionId || null) !== user.professionalFunctionId
+          ? { professionalFunctionId: data.professionalFunctionId || null }
+          : {}),
         ...(data.password ? { password: data.password } : {}),
       });
 
@@ -188,7 +201,7 @@ export default function UsersPage() {
       }
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o usuário.";
 
       toast.error(message, {
@@ -206,6 +219,7 @@ export default function UsersPage() {
         onClose={closeDrawer}
         onSubmit={handleCreateUser}
         profiles={profiles}
+        functions={functions}
         isLoading={isProfilesLoading}
       />,
     );
@@ -218,6 +232,7 @@ export default function UsersPage() {
         onClose={closeDrawer}
         onSubmit={(data) => handleUpdateUser(data, user)}
         user={user}
+        functions={functions}
         isSelf={user.id === currentUser?.id}
         profiles={
           canUseProfileCatalog && profiles.length > 0

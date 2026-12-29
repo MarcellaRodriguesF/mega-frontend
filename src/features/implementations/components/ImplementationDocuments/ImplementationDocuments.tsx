@@ -13,7 +13,7 @@ import ProviderDocumentDrawer from "@/features/providers/components/ProviderDocu
 import type { ProviderDocumentFormData } from "@/features/providers/schemas/provider-document.schema";
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 import type { ImplementationDocument, ImplementationDocumentCategory } from "@/services/api/implementations/implementations.types";
 
@@ -29,7 +29,7 @@ function categoryLabel(value: string | null) {
 }
 
 function apiMessage(error: unknown, fallback: string) {
-  return error instanceof ApiError ? getApiErrorMessage(error.code, error.message) : fallback;
+  return error instanceof ApiError ? describeApiError(error) : fallback;
 }
 
 type DrawerState = { mode: "create" } | { mode: "edit"; document: ImplementationDocument } | null;

@@ -90,7 +90,7 @@ function LaborDrawer({
         </datalist>
         <datalist id="labor-users">
           {users.map((user) => (
-            <option key={user.id} value={user.name} />
+            <option key={user.id} value={user.name} label={user.professionalFunction ?? undefined} />
           ))}
         </datalist>
         <datalist id="labor-providers">
@@ -117,7 +117,15 @@ function LaborDrawer({
           value={row.professionalName ?? ""}
           maxLength={150}
           helperText={row.userId ? "Vinculado ao cadastro de usuários" : undefined}
-          onChange={(event) => patch({ professionalName: event.target.value || null, userId: match(users, event.target.value)?.id ?? null })}
+          onChange={(event) => {
+            const user = users.find((item) => item.id === match(users, event.target.value)?.id);
+            // Usuário com função profissional cadastrada: sugere a função se o campo estiver vazio (continua editável).
+            patch({
+              professionalName: event.target.value || null,
+              userId: user?.id ?? null,
+              ...(user?.professionalFunction && !row.role.trim() ? { role: user.professionalFunction } : {}),
+            });
+          }}
         />
         <Input
           id="labor-company"

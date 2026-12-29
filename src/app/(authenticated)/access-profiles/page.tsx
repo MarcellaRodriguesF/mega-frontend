@@ -23,7 +23,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useDrawer } from "@/hooks/useDrawer";
 
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 export default function AccessProfilesPage() {
   const router = useRouter();
@@ -58,7 +58,7 @@ export default function AccessProfilesPage() {
         } else {
           const message =
             err instanceof ApiError
-              ? getApiErrorMessage(err.code, err.message)
+              ? describeApiError(err)
               : "Não foi possível carregar os perfis de acesso.";
           toast.error(message, { title: "Erro ao carregar perfis" });
         }
@@ -94,7 +94,7 @@ export default function AccessProfilesPage() {
       }
       const message =
         err instanceof ApiError
-          ? getApiErrorMessage(err.code, err.message)
+          ? describeApiError(err)
           : "Não foi possível cadastrar o perfil. Tente novamente.";
 
       toast.error(message, {

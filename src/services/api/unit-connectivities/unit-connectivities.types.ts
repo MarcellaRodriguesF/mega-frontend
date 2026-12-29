@@ -50,6 +50,7 @@ export interface CreateUnitConnectivityRequest {
   providerId: string;
   technology: ConnectivityTechnology;
   publicIp?: string | null;
+  monitoringEnabled?: boolean;
   observations?: string | null;
 }
 
@@ -57,6 +58,7 @@ export interface UpdateUnitConnectivityRequest {
   providerId?: string;
   technology?: ConnectivityTechnology;
   publicIp?: string | null;
+  monitoringEnabled?: boolean;
   observations?: string | null;
 }
 

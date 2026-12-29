@@ -54,9 +54,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace(`/login${next}`);
   }, [router]);
 
+  // Sessão inicial: o estado só muda quando a resposta chega (sem setState
+  // síncrono no efeito); `refreshUser` continua disponível para recarregar.
   useEffect(() => {
-    void refreshUser();
-  }, [refreshUser]);
+    let active = true;
+    authApi
+      .me()
+      .then((response) => {
+        if (active) setUser(response.data.user);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return registerSessionExpiredHandler(handleSessionExpired);

@@ -19,7 +19,7 @@ import { companyDocumentsApi } from "@/services/api/documents/company-documents.
 import type { CompanyDocument } from "@/services/api/documents/documents.types";
 import type { ProviderDocumentFormData } from "@/features/providers/schemas/provider-document.schema";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 export default function UnitDocumentsPage() {
   const { unit } = useUnit();
@@ -69,7 +69,7 @@ export default function UnitDocumentsPage() {
           } catch (error) {
             toast.error(
               error instanceof ApiError
-                ? getApiErrorMessage(error.code, error.message)
+                ? describeApiError(error)
                 : "Não foi possível cadastrar o documento.",
             );
             throw error;
@@ -98,7 +98,7 @@ export default function UnitDocumentsPage() {
           } catch (error) {
             toast.error(
               error instanceof ApiError
-                ? getApiErrorMessage(error.code, error.message)
+                ? describeApiError(error)
                 : "Não foi possível atualizar o documento.",
             );
             throw error;
@@ -117,7 +117,7 @@ export default function UnitDocumentsPage() {
     } catch (error) {
       toast.error(
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o documento.",
       );
     }
@@ -130,7 +130,7 @@ export default function UnitDocumentsPage() {
     } catch (error) {
       toast.error(
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível acessar o arquivo.",
       );
     }

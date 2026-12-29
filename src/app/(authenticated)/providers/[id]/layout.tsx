@@ -18,7 +18,7 @@ import { useToast } from "@/contexts/ToastContext";
 
 import { providersApi } from "@/services/api/providers/providers.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import type { ProviderEditFormData } from "@/features/providers/schemas/provider-form.schema";
 import type { Provider } from "@/services/api/providers/providers.types";
@@ -117,7 +117,7 @@ export default function ProviderDetailsLayout({
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o provedor. Tente novamente.";
 
       toast.error(message, {
@@ -144,7 +144,7 @@ export default function ProviderDetailsLayout({
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o provedor. Tente novamente.";
 
       toast.error(message, {

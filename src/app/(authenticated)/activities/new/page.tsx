@@ -16,7 +16,7 @@ import { PERMISSIONS } from "@/constants/enums/permissions";
 import { emptyToNull } from "@/features/implementations/schemas/create-implementation.schema";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 
 import styles from "../../implementations/new/page.module.css";
@@ -83,7 +83,7 @@ export default function NewActivityPage() {
     } catch (error) {
       toast.error(
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível criar a atividade.",
       );
       setIsSaving(false);

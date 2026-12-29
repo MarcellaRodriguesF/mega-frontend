@@ -26,6 +26,9 @@ export const userFormSchema = z.object({
   accessProfileId: z.string().min(1, "Selecione um perfil de acesso."),
 
   status: z.nativeEnum(UserStatus),
+
+  /** "" = sem função profissional. */
+  professionalFunctionId: z.string(),
 });
 
 export type UserFormData = z.infer<typeof userFormSchema>;

@@ -12,7 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { PERMISSIONS } from "@/constants/enums/permissions";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { formTemplatesApi } from "@/services/api/form-templates/form-templates.api";
 import type { FormTemplateSummary } from "@/services/api/form-templates/form-templates.types";
 
@@ -66,7 +66,7 @@ export default function FormTemplatesPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível cadastrar o formulário.";
       toast.error(message);
       throw error;
@@ -85,7 +85,7 @@ export default function FormTemplatesPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o formulário.";
       toast.error(message);
     } finally {

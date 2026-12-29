@@ -17,7 +17,7 @@ import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
 
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { templatesApi } from "@/services/api/templates/templates.api";
 import type {
   ActivityRequirement,
@@ -72,7 +72,7 @@ type DeleteState =
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) {
-    return getApiErrorMessage(error.code, error.message);
+    return describeApiError(error);
   }
 
   return fallback;

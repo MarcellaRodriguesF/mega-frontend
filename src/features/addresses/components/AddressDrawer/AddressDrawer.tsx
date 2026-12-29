@@ -22,6 +22,7 @@ import {
 } from "@/features/addresses/schemas/address.schema";
 
 import styles from "./AddressDrawer.module.css";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface AddressDrawerProps {
   open: boolean;
@@ -54,7 +55,7 @@ export default function AddressDrawer({
 }: AddressDrawerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const {
+  const { setError,
     control,
     handleSubmit,
     setValue,
@@ -143,7 +144,7 @@ export default function AddressDrawer({
       <form
         id="address-form"
         className={styles.form}
-        onSubmit={handleSubmit(submit)}
+        onSubmit={handleSubmit(submitWithApiErrors(submit, setError))}
         noValidate
       >
         <FormSection isContentGrid={true}>

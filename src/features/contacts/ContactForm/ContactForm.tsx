@@ -13,6 +13,7 @@ import {
   contactSchema,
 } from "@/features/companies/schemas/contacts.schema";
 import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface ContactFormProps {
   onSubmit: (data: ContactFormData) => void | Promise<void>;
@@ -25,7 +26,7 @@ export default function ContactForm({
   isLoading = false,
   initialData,
 }: ContactFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     formState: { errors },
@@ -38,7 +39,7 @@ export default function ContactForm({
     <form
       id="contact-form"
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection>

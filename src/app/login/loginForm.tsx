@@ -11,7 +11,7 @@ import AuthNotice from "@/features/auth/components/AuthNotice";
 import styles from "@/features/auth/components/AuthShell.module.css";
 import { ApiError } from "@/services/api/api-client";
 import { authApi } from "@/services/api/auth/auth.api";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 /** Destino após o login: só caminhos internos (evita redirecionamento para outro site). */
 function safeNextPath() {
@@ -76,7 +76,7 @@ export default function LoginForm({ notice = null }: { notice?: string | null })
           // Mensagem única: não revela se o e-mail existe.
           setFormError("E-mail ou senha inválidos. Confira os dados e tente novamente.");
         } else {
-          setFormError(getApiErrorMessage(error.code, error.message));
+          setFormError(describeApiError(error));
         }
       } else {
         setFormError("Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.");

@@ -68,3 +68,103 @@ export function getApiErrorMessage(code?: string, fallback?: string): string {
 
   return fallback || API_ERROR_MESSAGES.INTERNAL_SERVER_ERROR;
 }
+
+/** Nomes amigáveis dos campos que a API devolve em erros de validação. */
+const FIELD_LABELS: Record<string, string> = {
+  name: "Nome",
+  tradeName: "Nome fantasia",
+  corporateName: "Razão social",
+  cnpj: "CNPJ",
+  email: "E-mail",
+  password: "Senha",
+  phone: "Telefone",
+  role: "Cargo",
+  description: "Descrição",
+  observations: "Observações",
+  type: "Tipo",
+  companyId: "Empresa",
+  unitId: "Unidade",
+  providerId: "Provedor",
+  reasonId: "Motivo",
+  accessProfileId: "Perfil de acesso",
+  professionalFunctionId: "Função profissional",
+  permissionCodes: "Permissões",
+  publicIp: "IP público",
+  monitoringEnabled: "Monitoramento",
+  technology: "Tecnologia",
+  file: "Arquivo",
+  zipCode: "CEP",
+  street: "Logradouro",
+  number: "Número",
+  complement: "Complemento",
+  neighborhood: "Bairro",
+  district: "Bairro",
+  city: "Cidade",
+  state: "UF",
+  latitude: "Latitude",
+  longitude: "Longitude",
+  areaType: "Zona",
+  openedAt: "Abertura",
+  closedAt: "Conclusão",
+};
+
+export function fieldLabel(field: string) {
+  const last = field.split(".").pop() ?? field;
+  return FIELD_LABELS[field] ?? FIELD_LABELS[last] ?? field;
+}
+
+type DetailedError = { code?: string; message?: string; details?: { field?: string; message: string }[] };
+
+function isDetailedError(error: unknown): error is DetailedError & Error {
+  return error instanceof Error && "code" in error;
+}
+
+/**
+ * Mensagem para o usuário a partir de um erro da API: em erros de validação,
+ * cita o(s) campo(s) com problema ("CEP: O CEP deve conter 8 números.");
+ * nos demais, a mensagem conhecida do código ou a da própria API.
+ */
+export function describeApiError(error: unknown, fallback = "Não foi possível concluir a operação. Tente novamente."): string {
+  if (error instanceof TypeError) return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.";
+  if (!isDetailedError(error)) return fallback;
+  const withField = (error.details ?? []).filter((detail) => detail.field);
+  if (withField.length && (error.code === "VALIDATION_ERROR" || withField.length === (error.details ?? []).length)) {
+    return withField
+      .slice(0, 3)
+      .map((detail) => `${fieldLabel(detail.field!)}: ${detail.message}`)
+      .join(" · ");
+  }
+  return getApiErrorMessage(error.code, error.message || fallback);
+}
+
+type SetFieldError = (name: never, error: { type: string; message: string }) => void;
+
+/**
+ * Leva os erros por campo da API para o formulário (React Hook Form).
+ * Devolve quantos campos foram marcados.
+ */
+export function applyApiFieldErrors(error: unknown, setError: SetFieldError, knownFields?: readonly string[]) {
+  if (!isDetailedError(error)) return 0;
+  let applied = 0;
+  for (const detail of error.details ?? []) {
+    if (!detail.field || (knownFields && !knownFields.includes(detail.field))) continue;
+    setError(detail.field as never, { type: "server", message: detail.message });
+    applied += 1;
+  }
+  return applied;
+}
+
+/**
+ * Envolve o envio de um formulário: o erro já foi comunicado pela página
+ * (toast) e relançado para manter o drawer aberto; aqui ele é capturado
+ * (sem exceção não tratada) e vira erro no próprio campo, quando houver.
+ */
+export function submitWithApiErrors<T>(onSubmit: (data: T) => void | Promise<void>, setError: SetFieldError, knownFields?: readonly string[]) {
+  return async (data: T) => {
+    try {
+      await onSubmit(data);
+    } catch (error) {
+      applyApiFieldErrors(error, setError, knownFields);
+    }
+  };
+}

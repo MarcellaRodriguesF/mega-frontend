@@ -14,16 +14,20 @@ import {
 } from "@/features/users/schemas/user-form.schema";
 
 import type { AccessProfile, User } from "@/services/api/users/users.types";
+import type { ProfessionalFunction } from "@/services/api/professional-functions/professional-functions.types";
 
 import { UserStatus } from "@/constants/enums/users/user-status-record.enum";
 
 import styles from "./UserForm.module.css";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface UserFormProps {
   onSubmit: (data: UserFormData) => Promise<void>;
   isLoading?: boolean;
   user?: User | null;
   profiles: AccessProfile[];
+  /** Funções profissionais cadastradas (ativas e inativas). */
+  functions?: ProfessionalFunction[];
   /** Edição do próprio usuário: perfil e status ficam bloqueados (regra do backend). */
   isSelf?: boolean;
 }
@@ -33,11 +37,12 @@ export default function UserForm({
   isLoading = false,
   user,
   profiles,
+  functions = [],
   isSelf = false,
 }: UserFormProps) {
   const isEditing = Boolean(user);
 
-  const {
+  const { setError,
     control,
     handleSubmit,
     reset,
@@ -50,6 +55,7 @@ export default function UserForm({
       password: "",
       accessProfileId: "",
       status: UserStatus.ACTIVE,
+      professionalFunctionId: "",
     },
   });
 
@@ -60,8 +66,20 @@ export default function UserForm({
       password: "",
       accessProfileId: user?.accessProfileId ?? "",
       status: user?.status ?? UserStatus.ACTIVE,
+      professionalFunctionId: user?.professionalFunctionId ?? "",
     });
   }, [user, reset]);
+
+  // Desativada: não é oferecida, exceto a função atual do usuário.
+  const functionOptions = [
+    { value: "", label: "Sem função profissional" },
+    ...functions
+      .filter((item) => item.isActive || item.id === user?.professionalFunctionId)
+      .map((item) => ({ value: item.id, label: item.isActive ? item.name : `${item.name} (desativada)` })),
+  ];
+  if (user?.professionalFunction && !functionOptions.some((option) => option.value === user.professionalFunction?.id)) {
+    functionOptions.push({ value: user.professionalFunction.id, label: `${user.professionalFunction.name}${user.professionalFunction.isActive ? "" : " (desativada)"}` });
+  }
 
   const profileOptions = profiles
     .filter(
@@ -99,7 +117,7 @@ export default function UserForm({
       id="user-form"
       autoComplete="off"
       className={styles.form}
-      onSubmit={handleSubmit(handleFormSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(handleFormSubmit, setError))}
     >
       <FormSection
         title="Informações do usuário"
@@ -187,6 +205,27 @@ export default function UserForm({
             />
           )}
         />
+
+        <Controller
+          name="professionalFunctionId"
+          control={control}
+          render={({ field }) => (
+            <Select
+              label="Função profissional"
+              placeholder={null}
+              options={functionOptions}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              name={field.name}
+              error={errors.professionalFunctionId?.message}
+              disabled={isLoading}
+            />
+          )}
+        />
+        <p className={styles.note}>
+          A função profissional identifica a atuação (ex.: Engenheiro, Técnico) e não altera as permissões, que vêm do perfil de acesso.
+        </p>
 
         {isEditing && (
           <Controller

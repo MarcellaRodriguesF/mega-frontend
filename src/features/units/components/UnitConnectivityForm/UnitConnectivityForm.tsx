@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Input from "@/components/ui/Input/Input";
 import Select from "@/components/ui/Select/Select";
 import Textarea from "@/components/ui/Textarea/Textarea";
+import CheckBoxInput from "@/components/ui/CheckBoxInput/CheckBoxInput";
 import FormSection from "@/components/ui/FormSection/FormSection";
 import FormMessage from "@/components/ui/FormMessage/FormMessage";
 
@@ -70,13 +71,14 @@ export default function UnitConnectivityForm({
       providerId: initialData?.providerId ?? "",
       technology: initialTechnology(initialData?.technology),
       publicIp: initialData?.publicIp ?? "",
+      monitoringEnabled: initialData?.monitoringEnabled ?? false,
       observations: initialData?.observations ?? "",
     },
   });
 
   useEffect(() => {
     if (!(submitError instanceof ApiError) || !submitError.details) return;
-    if (submitError.code !== "VALIDATION_ERROR") return;
+    if (submitError.code !== "VALIDATION_ERROR" && submitError.code !== "MONITORING_REQUIRES_IP") return;
 
     for (const detail of submitError.details) {
       if (!detail.field || !isUnitConnectivityFormField(detail.field)) continue;
@@ -147,6 +149,16 @@ export default function UnitConnectivityForm({
           error={errors.publicIp?.message}
           {...register("publicIp")}
         />
+
+        <div className={styles.span}>
+          <CheckBoxInput
+            label="Monitorar disponibilidade (ping)"
+            helperText="Requer IP público válido. O status aparece quando o monitoramento estiver ativo no servidor."
+            disabled={isLoading}
+            error={errors.monitoringEnabled?.message}
+            {...register("monitoringEnabled")}
+          />
+        </div>
 
         <div className={styles.span}>
           <Textarea

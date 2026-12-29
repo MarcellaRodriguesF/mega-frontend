@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Button from "@/components/ui/Button/Button";
 import { PageContainer } from "@/components/layout/PageContainer/PageContainer";
@@ -15,41 +16,34 @@ import { useDrawer } from "@/hooks/useDrawer";
 
 import { companiesApi } from "@/services/api/companies/companies.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import type { CompanyFormData } from "@/features/companies/schemas/company-form.schema";
-import type { Company } from "@/services/api/companies/companies.types";
+
+const COMPANIES_QUERY_KEY = ["companies"] as const;
 
 export default function CompaniesPage() {
-  const [isListLoading, setIsListLoading] = useState(true);
-  const [companies, setCompanies] = useState<Company[]>([]);
-
   const toast = useToast();
+  const queryClient = useQueryClient();
   const { openDrawer, closeDrawer } = useDrawer();
 
-  const loadCompanies = useCallback(async () => {
-    setIsListLoading(true);
-
-    try {
-      const response = await companiesApi.findAll();
-      setCompanies(response.data);
-    } catch (err) {
-      const message =
-        err instanceof ApiError
-          ? getApiErrorMessage(err.code, err.message)
-          : "Não foi possível carregar as empresas.";
-
-      toast.error(message, {
-        title: "Erro ao carregar empresas",
-      });
-    } finally {
-      setIsListLoading(false);
-    }
-  }, [toast]);
+  const companiesQuery = useQuery({
+    queryKey: COMPANIES_QUERY_KEY,
+    queryFn: async () => (await companiesApi.findAll()).data,
+  });
+  const loadError = companiesQuery.error;
 
   useEffect(() => {
-    loadCompanies();
-  }, [loadCompanies]);
+    if (!loadError) return;
+    const message =
+      loadError instanceof ApiError
+        ? describeApiError(loadError)
+        : "Não foi possível carregar as empresas.";
+
+    toast.error(message, {
+      title: "Erro ao carregar empresas",
+    });
+  }, [loadError, toast]);
 
   async function handleCreateCompany(data: CompanyFormData) {
     try {
@@ -61,11 +55,11 @@ export default function CompaniesPage() {
         title: "Empresa cadastrada!",
       });
 
-      await loadCompanies();
+      await queryClient.invalidateQueries({ queryKey: COMPANIES_QUERY_KEY });
     } catch (err) {
       const message =
         err instanceof ApiError
-          ? getApiErrorMessage(err.code, err.message)
+          ? describeApiError(err)
           : "Não foi possível cadastrar a empresa. Tente novamente.";
 
       toast.error(message, {
@@ -96,7 +90,7 @@ export default function CompaniesPage() {
         action={<Button text="Nova empresa" onClick={handleOpenCreateDrawer} />}
       />
 
-      <CompanyList companies={companies} isLoading={isListLoading} />
+      <CompanyList companies={companiesQuery.data ?? []} isLoading={companiesQuery.isPending} />
     </PageContainer>
   );
 }

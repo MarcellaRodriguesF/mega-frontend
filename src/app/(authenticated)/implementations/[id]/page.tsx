@@ -1,5 +1,6 @@
 "use client";
 
+import { withProfessionalFunction } from "@/features/users/professional-function-label";
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -51,7 +52,7 @@ import { localToday } from "@/features/implementations/utils/activity-schedule";
 import { implementationEventToTimelineItem } from "@/features/implementations/utils/implementation-history";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 import type {
   ImplementationActivity,
@@ -95,7 +96,7 @@ function tabFromUrl(value: string | null): Tab {
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError
-    ? getApiErrorMessage(error.code, error.message)
+    ? describeApiError(error)
     : fallback;
 }
 
@@ -1249,7 +1250,7 @@ export default function ImplementationDetailsPage({
               required
               disabled={responsibleUsersQuery.isLoading}
               options={(responsibleUsersQuery.data?.data ?? []).map(
-                (candidate) => ({ value: candidate.id, label: candidate.name }),
+                (candidate) => ({ value: candidate.id, label: withProfessionalFunction(candidate.name, candidate.professionalFunction) }),
               )}
               onChange={(event) => setResponsibleUserId(event.target.value)}
             />

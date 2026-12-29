@@ -13,7 +13,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import type { ActivityDetail } from "@/services/api/activities/activities.types";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import styles from "./ActivityEditDrawer.module.css";
 
@@ -33,7 +33,7 @@ function inclusiveDays(start: string, end: string) {
 }
 
 function messageFrom(error: unknown, fallback: string) {
-  return error instanceof ApiError ? getApiErrorMessage(error.code, error.message) : fallback;
+  return error instanceof ApiError ? describeApiError(error) : fallback;
 }
 
 /**

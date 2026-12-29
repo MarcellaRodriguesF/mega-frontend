@@ -17,6 +17,7 @@ import {
 import type { AccessProfile } from "@/services/api/access-profiles/access-profiles.types";
 
 import styles from "./AccessProfileForm.module.css";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface AccessProfileFormProps {
   onSubmit: (data: AccessProfileFormData) => void | Promise<void>;
@@ -31,7 +32,7 @@ export default function AccessProfileForm({
   initialData,
   formId = "access-profile-form",
 }: AccessProfileFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     formState: { errors },
@@ -48,7 +49,7 @@ export default function AccessProfileForm({
     <form
       id={formId}
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection isContentGrid={false}>

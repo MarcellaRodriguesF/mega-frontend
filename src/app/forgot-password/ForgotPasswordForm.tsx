@@ -10,7 +10,7 @@ import AuthNotice from "@/features/auth/components/AuthNotice";
 import styles from "@/features/auth/components/AuthShell.module.css";
 import { ApiError } from "@/services/api/api-client";
 import { authApi } from "@/services/api/auth/auth.api";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,7 +33,7 @@ export default function ForgotPasswordForm() {
       await authApi.forgotPassword(value);
       setSentTo(value);
     } catch (error) {
-      if (error instanceof ApiError) setFormError(getApiErrorMessage(error.code, error.message));
+      if (error instanceof ApiError) setFormError(describeApiError(error));
       else setFormError("Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.");
     } finally {
       setIsLoading(false);

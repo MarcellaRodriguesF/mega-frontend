@@ -4,7 +4,9 @@ import styles from "./MegaLoader.module.css";
 
 export default function MegaLoader() {
   return (
-    <main
+    // div (não main): o carregador também aparece dentro de páginas, e uma
+    // página só pode ter um landmark "main".
+    <div
       className={styles.container}
       role="status"
       aria-label="Carregando sessão"
@@ -53,6 +55,6 @@ export default function MegaLoader() {
           d="M462 85 L628 85 L783 539 L615 539 L545 329 Z"
         />
       </svg>
-    </main>
+    </div>
   );
 }

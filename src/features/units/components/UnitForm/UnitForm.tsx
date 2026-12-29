@@ -23,6 +23,7 @@ import {
 } from "@/features/units/schemas/unit-form.schema";
 
 import type { Unit } from "@/services/api/units/units.types";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface UnitFormProps {
   onSubmit: (data: UnitFormData) => void | Promise<void>;
@@ -68,7 +69,7 @@ export default function UnitForm({
   const [isLookingUpLocation, setIsLookingUpLocation] = useState(false);
   const [locationLookupMessage, setLocationLookupMessage] = useState("");
 
-  const {
+  const { setError,
     register,
     handleSubmit,
     control,
@@ -242,7 +243,7 @@ export default function UnitForm({
   }
 
   return (
-    <form id="unit-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form id="unit-form" onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))} noValidate>
       {scope === "all" && (
         <FormSection>
         <Input

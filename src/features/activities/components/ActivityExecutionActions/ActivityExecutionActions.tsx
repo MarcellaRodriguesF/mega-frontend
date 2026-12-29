@@ -8,7 +8,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import type { ActivityAction } from "@/services/api/activities/activities.types";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import styles from "./ActivityExecutionActions.module.css";
 
@@ -23,7 +23,7 @@ interface ActivityExecutionActionsProps {
 }
 
 function messageFrom(error: unknown, fallback: string) {
-  return error instanceof ApiError ? getApiErrorMessage(error.code, error.message) : fallback;
+  return error instanceof ApiError ? describeApiError(error) : fallback;
 }
 
 /**

@@ -9,6 +9,7 @@ import UserForm from "@/features/users/components/UserForm/UserForm";
 import type { UserFormData } from "@/features/users/schemas/user-form.schema";
 
 import type { AccessProfile, User } from "@/services/api/users/users.types";
+import type { ProfessionalFunction } from "@/services/api/professional-functions/professional-functions.types";
 import Drawer from "@/components/layout/Drawer/Drawer";
 
 interface UserDrawerProps {
@@ -18,6 +19,7 @@ interface UserDrawerProps {
   isLoading?: boolean;
   user?: User | null;
   profiles: AccessProfile[];
+  functions?: ProfessionalFunction[];
   isSelf?: boolean;
 }
 
@@ -28,6 +30,7 @@ export default function UserDrawer({
   isLoading = false,
   user,
   profiles,
+  functions = [],
   isSelf = false,
 }: UserDrawerProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,6 +81,7 @@ export default function UserDrawer({
         isLoading={isLoading}
         user={user}
         profiles={profiles}
+        functions={functions}
         isSelf={isSelf}
       />
     </Drawer>

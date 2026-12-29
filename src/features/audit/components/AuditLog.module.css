@@ -1,0 +1,80 @@
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+  margin-top: var(--spacing-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.pagerActions {
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+.secondary {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: grid;
+  gap: var(--spacing-4);
+}
+
+.fields {
+  display: grid;
+  gap: var(--spacing-3);
+}
+
+.changes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.changes th,
+.changes td {
+  padding: var(--spacing-2) var(--spacing-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.changes th {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.from {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+
+.note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .changes thead {
+    display: none;
+  }
+
+  .changes tr {
+    display: grid;
+    padding: var(--spacing-2) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .changes td {
+    padding: var(--spacing-1) 0;
+    border: 0;
+  }
+}

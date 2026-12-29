@@ -19,7 +19,7 @@ import PermissionGroup from "@/features/access-profiles/components/PermissionGro
 
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import { accessProfilesApi } from "@/services/api/access-profiles/access-profiles.api";
 
@@ -138,7 +138,7 @@ export default function AccessProfileDetailsPage() {
 
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível carregar o perfil de acesso.";
 
       toast.error(message, {
@@ -211,7 +211,7 @@ export default function AccessProfileDetailsPage() {
       }
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível salvar as alterações.";
 
       toast.error(message, {
@@ -274,7 +274,7 @@ export default function AccessProfileDetailsPage() {
       }
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível salvar as informações do perfil.";
 
       toast.error(message, { title: "Erro ao atualizar perfil" });

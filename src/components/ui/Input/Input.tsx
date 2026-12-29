@@ -94,7 +94,7 @@ export default function Input({
 
   return (
     <label className={styles.field} htmlFor={inputId}>
-      <span className={styles.label}>
+      <span className={styles.label} id={`${inputId}-label`}>
         {label}
         {required && <span className={styles.required}> *</span>}
       </span>
@@ -114,6 +114,9 @@ export default function Input({
           autoCapitalize={isCnpj ? "characters" : props.autoCapitalize}
           maxLength={isPhone ? 15 : isCnpj ? 18 : props.maxLength}
           aria-invalid={Boolean(error)}
+          // Com o botão de mostrar senha dentro do <label>, o nome acessível
+          // incluiria "Mostrar senha": usa só o texto do rótulo.
+          aria-labelledby={isPassword && showPasswordToggle ? `${inputId}-label` : undefined}
           aria-describedby={
             error
               ? `${inputId}-error`

@@ -31,6 +31,7 @@ import AddressForm, {
   AddressFormField,
   AddressFormValues,
 } from "@/components/forms/AddressForm/AddressForm";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 type FillField =
   | "corporateName"
@@ -91,7 +92,7 @@ export default function CompanyForm({
   isLoading = false,
   initialData,
 }: CompanyFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     formState: { errors },
@@ -204,7 +205,7 @@ export default function CompanyForm({
     <form
       id="company-form"
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection

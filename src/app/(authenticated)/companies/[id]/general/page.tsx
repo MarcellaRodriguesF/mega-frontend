@@ -26,7 +26,7 @@ import {
 
 import { contactsApi } from "@/services/api/contacts/contacts.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 import { formatPhone } from "@/utils/format-phone";
 
@@ -109,7 +109,7 @@ export default function CompanyGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o endereço. Tente novamente.";
 
       toast.error(message, {
@@ -135,7 +135,7 @@ export default function CompanyGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível cadastrar o contato. Tente novamente.";
 
       toast.error(message, {
@@ -172,7 +172,7 @@ export default function CompanyGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o contato. Tente novamente.";
 
       toast.error(message, {
@@ -213,7 +213,7 @@ export default function CompanyGeneralPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o contato. Tente novamente.";
 
       toast.error(message, {

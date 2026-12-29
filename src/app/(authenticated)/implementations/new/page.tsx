@@ -1,5 +1,6 @@
 "use client";
 
+import { withProfessionalFunction } from "@/features/users/professional-function-label";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,7 +27,7 @@ import {
   type CreateImplementationFormValues,
 } from "@/features/implementations/schemas/create-implementation.schema";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { submitWithApiErrors, describeApiError } from "@/services/api/error-messages";
 import { implementationsApi } from "@/services/api/implementations/implementations.api";
 
 import styles from "./page.module.css";
@@ -59,7 +60,7 @@ export default function NewImplementationPage() {
     enabled: canAccess && canAssign,
   });
 
-  const {
+  const { setError,
     register,
     handleSubmit,
     setValue,
@@ -138,7 +139,7 @@ export default function NewImplementationPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível criar a implantação.";
       toast.error(message);
       setIsSaving(false);
@@ -159,7 +160,7 @@ export default function NewImplementationPage() {
         }
       />
 
-      <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form className={styles.form} onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))} noValidate>
         <Card title="Identificação" display="default">
           <div className={styles.grid}>
             <Input
@@ -261,7 +262,7 @@ export default function NewImplementationPage() {
                   { value: "none", label: "Atribuir depois" },
                   ...(responsiblesQuery.data?.data ?? []).map((candidate) => ({
                     value: candidate.id,
-                    label: candidate.name,
+                    label: withProfessionalFunction(candidate.name, candidate.professionalFunction),
                   })),
                 ]}
                 error={errors.responsibleUserId?.message}

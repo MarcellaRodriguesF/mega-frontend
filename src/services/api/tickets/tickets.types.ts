@@ -13,6 +13,19 @@ export interface TicketCatalogs {
   reasons: { id: string; name: string }[];
   users: { id: string; name: string | null; email: string }[];
 }
+/** Anexo (evidência) do chamado. O arquivo só é obtido pela API autenticada. */
+export interface TicketAttachment {
+  id: string;
+  ticketId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedById: string | null;
+  uploadedByName: string;
+  createdAt: string;
+  canDelete: boolean;
+}
+
 export interface Ticket {
   id: string;
   number: number;

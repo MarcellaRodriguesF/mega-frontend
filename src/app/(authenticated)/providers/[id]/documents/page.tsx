@@ -12,7 +12,7 @@ import { useProvider } from "@/contexts/ProviderContext";
 import { useDrawer } from "@/hooks/useDrawer";
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { providerDocumentsApi } from "@/services/api/provider-documents/provider-documents.api";
 import type { ProviderDocument } from "@/services/api/providers/providers.types";
 import type { ProviderDocumentFormData } from "@/features/providers/schemas/provider-document.schema";
@@ -54,7 +54,7 @@ export default function ProviderDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível cadastrar o documento. Tente novamente.";
       toast.error(message, { title: "Erro ao cadastrar documento" });
       throw error;
@@ -78,7 +78,7 @@ export default function ProviderDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível atualizar o documento. Tente novamente.";
       toast.error(message, { title: "Erro ao atualizar documento" });
       throw error;
@@ -99,7 +99,7 @@ export default function ProviderDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível excluir o documento. Tente novamente.";
       toast.error(message, { title: "Erro ao excluir documento" });
       throw error;
@@ -116,7 +116,7 @@ export default function ProviderDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : error instanceof Error
             ? error.message
             : "Não foi possível visualizar o documento.";
@@ -134,7 +134,7 @@ export default function ProviderDocumentsPage() {
     } catch (error) {
       const message =
         error instanceof ApiError
-          ? getApiErrorMessage(error.code, error.message)
+          ? describeApiError(error)
           : "Não foi possível baixar o documento.";
       toast.error(message, { title: "Erro ao baixar documento" });
     }

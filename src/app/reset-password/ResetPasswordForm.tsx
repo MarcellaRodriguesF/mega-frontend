@@ -12,7 +12,7 @@ import AuthNotice from "@/features/auth/components/AuthNotice";
 import styles from "@/features/auth/components/AuthShell.module.css";
 import { ApiError } from "@/services/api/api-client";
 import { authApi } from "@/services/api/auth/auth.api";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 
 /** Mesma política do backend (cadastro de usuários): 8 a 100 caracteres. */
 const MIN_LENGTH = 8;
@@ -78,7 +78,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       if (error instanceof ApiError && (error.code === "PASSWORD_RESET_TOKEN_INVALID" || error.code === "PASSWORD_RESET_TOKEN_EXPIRED")) {
         setLink({ status: "invalid", reason: error.code === "PASSWORD_RESET_TOKEN_EXPIRED" ? "expired" : "invalid" });
       } else if (error instanceof ApiError) {
-        setFormError(getApiErrorMessage(error.code, error.message));
+        setFormError(describeApiError(error));
       } else {
         setFormError("Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.");
       }

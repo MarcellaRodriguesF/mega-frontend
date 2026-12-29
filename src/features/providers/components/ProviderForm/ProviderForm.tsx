@@ -19,6 +19,7 @@ import {
 
 import styles from "./ProviderForm.module.css";
 import FormSection from "@/components/ui/FormSection/FormSection";
+import { submitWithApiErrors } from "@/services/api/error-messages";
 
 interface ProviderCreateFormProps {
   mode?: "create";
@@ -50,7 +51,7 @@ function ProviderCreateForm({
   isLoading = false,
   onSubmit,
 }: ProviderCreateFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     formState: { errors },
@@ -68,7 +69,7 @@ function ProviderCreateForm({
     <form
       id={formId}
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection isContentGrid>
@@ -112,7 +113,7 @@ function ProviderEditForm({
   initialData,
   onSubmit,
 }: ProviderEditFormProps) {
-  const {
+  const { setError,
     register,
     handleSubmit,
     formState: { errors },
@@ -130,7 +131,7 @@ function ProviderEditForm({
     <form
       id={formId}
       className={styles.form}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(submitWithApiErrors(onSubmit, setError))}
       noValidate
     >
       <FormSection isContentGrid>

@@ -14,13 +14,13 @@ import Textarea from "@/components/ui/Textarea/Textarea";
 import { useToast } from "@/contexts/ToastContext";
 import { activitiesApi } from "@/services/api/activities/activities.api";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import type { ImplementationActivity } from "@/services/api/implementations/implementations.types";
 import { inclusiveDays } from "../../utils/activity-schedule";
 import styles from "./ActivityPlanningDrawer.module.css";
 
 function apiMessage(error: unknown, fallback: string) {
-  return error instanceof ApiError ? getApiErrorMessage(error.code, error.message) : fallback;
+  return error instanceof ApiError ? describeApiError(error) : fallback;
 }
 
 interface ActivityPlanningDrawerProps {

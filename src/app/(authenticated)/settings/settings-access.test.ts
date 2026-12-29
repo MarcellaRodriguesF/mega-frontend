@@ -69,7 +69,7 @@ test("usuários e perfis de acesso dependem de permissões independentes", () =>
   assert.equal(profiles.includes("/users"), false);
 });
 
-test("todas as permissões mostram os cinco destinos", () => {
+test("todas as permissões mostram os sete destinos", () => {
   assert.deepEqual(
     getVisibleSettingsDestinations(
       has(
@@ -78,6 +78,7 @@ test("todas as permissões mostram os cinco destinos", () => {
         PERMISSIONS.TICKETS_MANAGE_REASONS,
         PERMISSIONS.USERS,
         PERMISSIONS.ACCESS_PROFILES,
+        PERMISSIONS.AUDIT_LOGS,
       ),
     ),
     [
@@ -86,6 +87,17 @@ test("todas as permissões mostram os cinco destinos", () => {
       "/settings/ticket-reasons",
       "/users",
       "/access-profiles",
+      "/settings/professional-functions",
+      "/settings/audit-logs",
     ],
   );
+});
+
+test("funções profissionais acompanham a gestão de usuários; auditoria exige permissão própria", () => {
+  const users = getVisibleSettingsDestinations(has(PERMISSIONS.SETTINGS, PERMISSIONS.USERS));
+  assert.equal(users.includes("/settings/professional-functions"), true);
+  assert.equal(users.includes("/settings/audit-logs"), false);
+
+  const auditOnly = getVisibleSettingsDestinations(has(PERMISSIONS.SETTINGS, PERMISSIONS.AUDIT_LOGS));
+  assert.deepEqual(auditOnly.filter((href) => href.startsWith("/settings/")), ["/settings/audit-logs"]);
 });

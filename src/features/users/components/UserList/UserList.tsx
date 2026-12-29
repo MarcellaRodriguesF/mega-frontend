@@ -38,7 +38,7 @@ export default function UserList({ users, isLoading, onEdit }: UserListProps) {
 
     return byStatus.filter((user) =>
       normalizeText(
-        `${user.name} ${user.email} ${user.accessProfile.name}`,
+        `${user.name} ${user.email} ${user.accessProfile.name} ${user.professionalFunction?.name ?? ""}`,
       ).includes(normalizedSearch),
     );
   }, [users, search, status]);
@@ -53,6 +53,12 @@ export default function UserList({ users, isLoading, onEdit }: UserListProps) {
       key: "email",
       header: "E-mail",
       render: (user: User) => user.email,
+    },
+    {
+      key: "professionalFunction",
+      header: "Função profissional",
+      hideOnMobile: true,
+      render: (user: User) => user.professionalFunction?.name ?? "—",
     },
     {
       key: "accessProfile",

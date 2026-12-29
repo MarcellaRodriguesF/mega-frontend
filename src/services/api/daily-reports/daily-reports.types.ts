@@ -199,7 +199,7 @@ export interface DailyReportImplementationOption {
 }
 
 export interface LaborSuggestions {
-  users: { id: string; name: string }[];
+  users: { id: string; name: string; professionalFunction?: string | null }[];
   providers: { id: string; name: string }[];
   recent: { role: string; professionalName: string | null; companyName: string | null; userId: string | null; providerId: string | null }[];
   roles: string[];

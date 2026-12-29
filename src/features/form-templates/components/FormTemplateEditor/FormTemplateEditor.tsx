@@ -23,7 +23,7 @@ import PageHeader from "@/components/ui/PageHeader/PageHeader";
 
 import { useToast } from "@/contexts/ToastContext";
 import { ApiError } from "@/services/api/api-client";
-import { getApiErrorMessage } from "@/services/api/error-messages";
+import { describeApiError } from "@/services/api/error-messages";
 import { formTemplatesApi } from "@/services/api/form-templates/form-templates.api";
 import type { FormField } from "@/services/api/form-templates/form-templates.types";
 import {
@@ -46,7 +46,7 @@ interface FormTemplateEditorProps {
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) {
-    return getApiErrorMessage(error.code, error.message);
+    return describeApiError(error);
   }
 
   return fallback;
